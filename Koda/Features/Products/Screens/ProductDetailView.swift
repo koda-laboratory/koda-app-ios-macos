@@ -32,6 +32,16 @@ struct ProductDetailView: View {
         .toolbar {
             if let product = viewModel.detail?.product {
                 ToolbarItemGroup(placement: .primaryAction) {
+                    Button {
+                        Task { await viewModel.send(.toggleFavorite) }
+                    } label: {
+                        Label(
+                            product.isFavorite ? "product.favorite.remove" : "product.favorite.add",
+                            systemImage: product.isFavorite ? "heart.fill" : "heart"
+                        )
+                    }
+                    .symbolEffect(.bounce, value: product.isFavorite)
+                    .accessibilityIdentifier("product-favorite")
                     if PlatformIdiom.current == .mac {
                         Button {
                             Task { await viewModel.send(.addPhotoTapped) }

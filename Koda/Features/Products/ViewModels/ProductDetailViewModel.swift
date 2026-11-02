@@ -26,6 +26,7 @@ enum ProductDetailIntent: Sendable {
     case edit
     case dismissSheet
     case addToShopping
+    case toggleFavorite
     case addPhotoTapped
     /// A picked, captured or dropped image.
     case addPhoto(Data, asCover: Bool)
@@ -44,6 +45,7 @@ final class ProductDetailViewModel: MVIViewModel {
     struct UseCases {
         let observeDetail: any ObserveProductDetailUseCase
         let addShoppingEntry: any AddShoppingEntryUseCase
+        let setFavorite: any SetProductFavoriteUseCase
         let addPhoto: any AddProductPhotoUseCase
         let setCover: any SetProductCoverUseCase
         let deletePhoto: any DeleteProductPhotoUseCase
@@ -86,6 +88,8 @@ final class ProductDetailViewModel: MVIViewModel {
             presentedSheet = nil
         case .addToShopping:
             await addToShopping()
+        case .toggleFavorite:
+            await toggleFavorite()
         case .addPhotoTapped:
             presentedSheet = .addPhoto(asCover: detail?.product.imagePath == nil)
         case .addPhoto(let data, let asCover):
@@ -124,6 +128,16 @@ final class ProductDetailViewModel: MVIViewModel {
             try await useCases.addShoppingEntry.execute(NewShoppingEntry(item: .product(productID)))
             feedback = FeedbackEvent(.added)
             toast = Toast(messageKey: "product.toast.added-to-shopping")
+        } catch {
+            toast = .error(error)
+        }
+    }
+
+    private func toggleFavorite() async {
+        guard let product = detail?.product else { return }
+        do {
+            try await useCases.setFavorite.execute(productID: productID, isFavorite: !product.isFavorite)
+            feedback = FeedbackEvent(product.isFavorite ? .removed : .added)
         } catch {
             toast = .error(error)
         }

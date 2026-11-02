@@ -64,6 +64,7 @@ struct ProductDetailViewModelTests {
             useCases: ProductDetailViewModel.UseCases(
                 observeDetail: environment.observeProductDetail,
                 addShoppingEntry: AddShoppingEntryUseCaseImpl(repository: environment.shopping),
+                setFavorite: SetProductFavoriteUseCaseImpl(repository: environment.products),
                 addPhoto: environment.addProductPhoto,
                 setCover: environment.setProductCover,
                 deletePhoto: environment.deleteProductPhoto

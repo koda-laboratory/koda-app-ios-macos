@@ -48,6 +48,9 @@ extension Assembly {
             container.register(DeleteProductUseCase.self) { resolver in
                 DeleteProductUseCaseImpl(repository: resolver.required(ProductRepository.self))
             }
+            container.register(SetProductFavoriteUseCase.self) { resolver in
+                SetProductFavoriteUseCaseImpl(repository: resolver.required(ProductRepository.self))
+            }
         }
     }
 }
@@ -57,9 +60,13 @@ extension Assembly {
 extension Assembly {
     static func makeProductsViewModel(container: DependencyContainer = .shared) -> ProductsViewModel {
         ProductsViewModel(
-            observeProducts: container.required(ObserveProductsUseCase.self),
-            observeStores: container.required(ObserveStoresUseCase.self),
-            deleteProduct: container.required(DeleteProductUseCase.self)
+            useCases: ProductsViewModel.UseCases(
+                observeProducts: container.required(ObserveProductsUseCase.self),
+                observeStores: container.required(ObserveStoresUseCase.self),
+                deleteProduct: container.required(DeleteProductUseCase.self),
+                setFavorite: container.required(SetProductFavoriteUseCase.self),
+                addShoppingEntry: container.required(AddShoppingEntryUseCase.self)
+            )
         )
     }
 
@@ -72,6 +79,7 @@ extension Assembly {
             useCases: ProductDetailViewModel.UseCases(
                 observeDetail: container.required(ObserveProductDetailUseCase.self),
                 addShoppingEntry: container.required(AddShoppingEntryUseCase.self),
+                setFavorite: container.required(SetProductFavoriteUseCase.self),
                 addPhoto: container.required(AddProductPhotoUseCase.self),
                 setCover: container.required(SetProductCoverUseCase.self),
                 deletePhoto: container.required(DeleteProductPhotoUseCase.self)

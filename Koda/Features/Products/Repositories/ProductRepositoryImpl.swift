@@ -73,6 +73,17 @@ final class ProductRepositoryImpl: ProductRepository, Sendable {
         }
     }
 
+    func setFavorite(productID: UUID, isFavorite: Bool) async throws(KodaError) {
+        let writer = writer
+        try await database.write { db in
+            guard var record = try ProductRecord.fetchOne(db, key: productID.lowercasedString) else {
+                throw KodaError(type: .notFound, reason: "Product \(productID) not found.")
+            }
+            record.isFavorite = isFavorite
+            try writer.save(record, in: db)
+        }
+    }
+
     func deleteProduct(id: UUID) async throws(KodaError) {
         let writer = writer
         try await database.write { db in try writer.delete(.products, id: id.lowercasedString, in: db) }
@@ -186,6 +197,7 @@ extension Product {
             emoji: record.emoji,
             imagePath: record.imagePath,
             imageSource: record.imageSource.flatMap(RecipeImageSource.init(rawValue:)),
+            isFavorite: record.isFavorite,
             storeIDs: Set(links.compactMap { UUID(uuidString: $0.storeId) })
         )
     }

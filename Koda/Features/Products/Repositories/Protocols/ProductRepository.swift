@@ -8,6 +8,7 @@ protocol ProductRepository: Sendable {
     func observeStores() -> AsyncStream<[Store]>
     @discardableResult
     func saveProduct(_ input: ProductInput) async throws(KodaError) -> Product
+    func setFavorite(productID: UUID, isFavorite: Bool) async throws(KodaError)
     func deleteProduct(id: UUID) async throws(KodaError)
     @discardableResult
     func saveStore(_ input: StoreInput) async throws(KodaError) -> Store

@@ -37,7 +37,7 @@ enum SyncedTable: String, CaseIterable, Sendable, Codable {
     /// `boolean` columns, stored locally as 0/1 and sent as JSON booleans.
     var booleanColumns: Set<String> {
         switch self {
-        case .recipes: ["is_favorite"]
+        case .products, .recipes: ["is_favorite"]
         case .shoppingEntries, .shoppingEntryItems: ["checked"]
         default: []
         }

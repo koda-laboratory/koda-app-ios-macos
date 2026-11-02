@@ -21,6 +21,8 @@ struct Product: Sendable, Equatable, Identifiable {
     /// Storage path of the cover (`product-images`), `nil` without one.
     var imagePath: String?
     var imageSource: RecipeImageSource?
+    /// Listed first in the catalog.
+    var isFavorite = false
     let storeIDs: Set<UUID>
 }
 

@@ -11,6 +11,7 @@ extension AppDatabase {
         migrator.registerMigration("v2_meals_shopping_status_frozen", migrate: SchemaV2.migrate)
         migrator.registerMigration("v3_recipe_images", migrate: SchemaV3.migrate)
         migrator.registerMigration("v4_product_images_recipe_links", migrate: SchemaV4.migrate)
+        migrator.registerMigration("v5_product_favorites", migrate: SchemaV5.migrate)
         return migrator
     }
 }
@@ -347,5 +348,16 @@ private enum SchemaV4 {
         table.column("deleted_at", .text)
         table.column("client_updated_at", .text)
         table.column("server_seq", .integer)
+    }
+}
+
+/// Favourite products (backend migration `20261101000000_product_favorites.sql`).
+private enum SchemaV5 {
+    static func migrate(_ db: Database) throws {
+        try db.alter(table: "products") { table in
+            table.add(column: "is_favorite", .boolean).notNull().defaults(to: false)
+        }
+        // Pull the products again so favourites marked by an earlier version on the server are not missed (see V4).
+        try db.execute(sql: "UPDATE sync_state SET cursor = 0 WHERE id = 1")
     }
 }

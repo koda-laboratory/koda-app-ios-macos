@@ -25,7 +25,7 @@ struct ProductsView: View {
                 ContentUnavailableView.search(text: viewModel.searchText)
                     .listRowBackground(Color.clear)
             }
-            ForEach(viewModel.sections, id: \.category) { section in
+            ForEach(viewModel.sections) { section in
                 Section {
                     ForEach(section.products) { product in
                         NavigationLink(value: AppRoute.product(id: product.id)) {
@@ -36,14 +36,27 @@ struct ProductsView: View {
                                 Task { await viewModel.send(.delete(product)) }
                             }
                         }
-                        .contextMenu {
-                            Button("products.delete", systemImage: "trash", role: .destructive) {
-                                Task { await viewModel.send(.delete(product)) }
+                        .swipeActions(edge: .leading) {
+                            Button("products.add-to-shopping", systemImage: "cart.badge.plus") {
+                                Task { await viewModel.send(.addToShopping(product)) }
                             }
+                            .tint(KodaColor.brand)
+                        }
+                        // Long press (right click on the Mac): add to the list without opening the detail.
+                        .contextMenu {
+                            ProductActions(
+                                product: product,
+                                onAddToShopping: { Task { await viewModel.send(.addToShopping(product)) } },
+                                onToggleFavorite: { Task { await viewModel.send(.toggleFavorite(product)) } },
+                                onDelete: { Task { await viewModel.send(.delete(product)) } }
+                            )
                         }
                     }
                 } header: {
-                    Text(section.category.titleKey)
+                    switch section.kind {
+                    case .favorites: Text("products.section.favorites")
+                    case .category(let category): Text(category.titleKey)
+                    }
                 }
             }
         }
@@ -75,23 +88,51 @@ struct ProductsView: View {
     }
 }
 
+/// The long-press menu of a product: to the list, favourite, delete.
+private struct ProductActions: View {
+    let product: Product
+    let onAddToShopping: () -> Void
+    let onToggleFavorite: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        Button("products.add-to-shopping", systemImage: "cart.badge.plus", action: onAddToShopping)
+        Button(
+            product.isFavorite ? "product.favorite.remove" : "product.favorite.add",
+            systemImage: product.isFavorite ? "heart.slash" : "heart",
+            action: onToggleFavorite
+        )
+        Divider()
+        Button("products.delete", systemImage: "trash", role: .destructive, action: onDelete)
+    }
+}
+
 private struct ProductRow: View {
     let product: Product
     let stores: [String]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: [product.emoji, product.name].compactMap { $0 }.joined(separator: " "))
-                .font(KodaTypography.body.weight(.semibold))
-            let detail = KodaFormat.joined([
-                product.defaultUnit,
-                stores.isEmpty ? nil : stores.joined(separator: ", "),
-                product.pricePerKg.map { $0.formatted(.currency(code: "EUR")) + "/kg" },
-            ])
-            if !detail.isEmpty {
-                Text(verbatim: detail)
+        HStack(spacing: KodaSpacing.s) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: [product.emoji, product.name].compactMap { $0 }.joined(separator: " "))
+                    .font(KodaTypography.body.weight(.semibold))
+                let detail = KodaFormat.joined([
+                    product.defaultUnit,
+                    stores.isEmpty ? nil : stores.joined(separator: ", "),
+                    product.pricePerKg.map { $0.formatted(.currency(code: "EUR")) + "/kg" },
+                ])
+                if !detail.isEmpty {
+                    Text(verbatim: detail)
+                        .font(KodaTypography.footnote)
+                        .foregroundStyle(KodaColor.textSecondary)
+                }
+            }
+            Spacer(minLength: 0)
+            if product.isFavorite {
+                Image(systemName: "heart.fill")
                     .font(KodaTypography.footnote)
-                    .foregroundStyle(KodaColor.textSecondary)
+                    .foregroundStyle(KodaColor.brandText)
+                    .accessibilityLabel(Text("product.favorite"))
             }
         }
     }
