@@ -40,6 +40,7 @@ struct ShoppingViewModelTests {
                 setItemStatus: SetShoppingItemStatusUseCaseImpl(repository: environment.shopping),
                 removeEntry: RemoveShoppingEntryUseCaseImpl(repository: environment.shopping),
                 clearHave: ClearCheckedShoppingEntriesUseCaseImpl(repository: environment.shopping),
+                clearList: ClearShoppingListUseCaseImpl(repository: environment.shopping),
                 getNotificationAuthorization: GetNotificationAuthorizationUseCaseImpl(repository: notifications),
                 requestNotificationAuthorization: RequestNotificationAuthorizationUseCaseImpl(repository: notifications)
             ),
@@ -48,11 +49,7 @@ struct ShoppingViewModelTests {
     }
 
     private func layout(_ viewModel: ShoppingViewModel) -> ShoppingLayout {
-        viewModel.layout(
-            categoryTitle: { $0.rawValue },
-            otherTitle: "other",
-            quantity: { quantity, unit in KodaFormat.quantity(quantity, unit: unit) }
-        )
+        viewModel.layout(quantity: { quantity, unit in KodaFormat.quantity(quantity, unit: unit) })
     }
 
     @Test("Quick add picks the catalog product on an exact name, otherwise free text; suggestions autocomplete")
@@ -74,7 +71,7 @@ struct ShoppingViewModelTests {
         #expect(viewModel.quickAddText.isEmpty)
         #expect(await eventually { viewModel.entries.count == 2 })
         #expect(viewModel.entries.map(\.kind) == [.product, .text])
-        #expect(layout(viewModel).pendingGroups.map(\.title) == ["basics", "other"])
+        #expect(layout(viewModel).looseRows.map(\.isText) == [false, true])
         #expect(viewModel.cycle.shoppingDay.description == "2026-10-23")
     }
 
@@ -87,17 +84,44 @@ struct ShoppingViewModelTests {
         let viewModel = makeViewModel(environment)
         await viewModel.send(.appeared)
         #expect(await eventually { layout(viewModel).pendingCount == 1 })
-        let row = try #require(layout(viewModel).pendingGroups.first?.rows.first)
+        let row = try #require(layout(viewModel).looseRows.first)
 
         await viewModel.send(.toggleFrozen(row))
         #expect(await eventually { layout(viewModel).frozenRows.count == 1 })
         #expect(layout(viewModel).pendingCount == 0)
 
         await viewModel.send(.toggleHave(try #require(layout(viewModel).frozenRows.first)))
-        #expect(await eventually { layout(viewModel).haveRows.count == 1 })
+        #expect(await eventually { layout(viewModel).looseRows.first?.status == .have })
+        #expect(layout(viewModel).checkedCount == 1)
+        #expect(layout(viewModel).totalCount == 1)
 
         await viewModel.send(.clearHave)
         #expect(await eventually { layout(viewModel).isEmpty })
+    }
+
+    @Test("Clearing the list removes what is to buy and at home, and keeps the freezer")
+    func clearList() async throws {
+        let environment = try await FeatureEnvironment.make()
+        for name in ["Leche", "Pan", "Alitas"] {
+            try await environment.shopping.addEntry(
+                NewShoppingEntry(item: .product(try await environment.product(name).id))
+            )
+        }
+        let viewModel = makeViewModel(environment)
+        await viewModel.send(.appeared)
+        #expect(await eventually { layout(viewModel).looseRows.count == 3 })
+        let rows = layout(viewModel).looseRows
+        await viewModel.send(.toggleHave(rows[0]))
+        await viewModel.send(.toggleFrozen(rows[2]))
+        #expect(await eventually { layout(viewModel).frozenRows.count == 1 })
+        // Pending first, then what we have; the frozen one is in the freezer and counts as done.
+        #expect(layout(viewModel).looseRows.map(\.status) == [.pending, .have])
+        #expect(layout(viewModel).checkedCount == 2)
+        #expect(layout(viewModel).totalCount == 3)
+
+        await viewModel.send(.clearList)
+        #expect(await eventually { layout(viewModel).looseRows.isEmpty })
+        #expect(layout(viewModel).frozenRows.count == 1)
     }
 
     @Test("The first frozen product explains and asks for notification permission")
@@ -111,7 +135,7 @@ struct ShoppingViewModelTests {
         await viewModel.send(.appeared)
         #expect(await eventually { layout(viewModel).pendingCount == 1 })
 
-        await viewModel.send(.toggleFrozen(try #require(layout(viewModel).pendingGroups.first?.rows.first)))
+        await viewModel.send(.toggleFrozen(try #require(layout(viewModel).looseRows.first)))
         #expect(viewModel.presentedSheet == .notificationsExplanation)
         await viewModel.send(.enableNotifications)
         #expect(viewModel.presentedSheet == nil)
@@ -126,7 +150,7 @@ struct ShoppingViewModelTests {
 
     private func firstPending(_ viewModel: ShoppingViewModel) async -> ShoppingRow? {
         _ = await eventually { layout(viewModel).pendingCount == 1 }
-        return layout(viewModel).pendingGroups.first?.rows.first
+        return layout(viewModel).looseRows.first { $0.status == .pending }
     }
 
     @Test("Recipe entries expand and their products change state one by one")

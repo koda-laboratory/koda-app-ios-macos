@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A recipe entry ("Arroz a la cubana · Lunes 26, comida · 2 por comprar · 1 congelado"), expandable to tick
-/// its products one by one. Also the "En varias recetas" card, whose rows show the recipes that need them.
+/// its products one by one. Also the "En varias recetas" card, whose rows show the recipes that need them, and the
+/// "Productos sueltos" card.
 struct ShoppingRecipeEntryCard: View {
     let title: String
     let subtitle: String
@@ -15,6 +16,10 @@ struct ShoppingRecipeEntryCard: View {
     let onToggleFrozen: (ShoppingRow) -> Void
     /// `nil` when the card cannot be removed as a whole.
     var onRemove: (() -> Void)?
+    /// The caption under a row's name; `nil` shows the quantity (and the recipes, with `showsRecipes`).
+    var rowMeta: ((ShoppingRow) -> String)?
+    /// Removes one row from the list (loose products); `nil` when rows cannot be removed one by one.
+    var onRemoveRow: ((ShoppingRow) -> Void)?
 
     private var canExpand: Bool { !rows.isEmpty }
 
@@ -84,12 +89,18 @@ struct ShoppingRecipeEntryCard: View {
                         Divider().overlay(KodaColor.chip)
                         ShoppingRowView(
                             row: row,
-                            meta: showsRecipes
-                                ? KodaFormat.joined([row.recipeTitle, row.quantityText]) : row.quantityText,
+                            meta: meta(for: row),
                             compact: true,
                             onToggleHave: { onToggleHave(row) },
                             onToggleFrozen: { onToggleFrozen(row) }
                         )
+                        .contextMenu {
+                            if let onRemoveRow {
+                                Button("shopping.remove", systemImage: "trash", role: .destructive) {
+                                    onRemoveRow(row)
+                                }
+                            }
+                        }
                     }
                 }
                 .padding(.leading, KodaSpacing.xl + KodaSpacing.l + 4)
@@ -99,6 +110,11 @@ struct ShoppingRecipeEntryCard: View {
         .background(KodaColor.surface, in: RoundedRectangle(cornerRadius: KodaRadius.card, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: KodaRadius.card, style: .continuous))
         .kodaAnimation(KodaMotion.disclosure, value: isExpanded)
+    }
+
+    private func meta(for row: ShoppingRow) -> String {
+        if let rowMeta { return rowMeta(row) }
+        return showsRecipes ? KodaFormat.joined([row.recipeTitle, row.quantityText]) : row.quantityText
     }
 }
 

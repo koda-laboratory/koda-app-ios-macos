@@ -39,11 +39,13 @@ enum ShoppingIntent: Sendable {
     case pickSuggestion(ShoppingSuggestion)
     case removeRow(ShoppingRow)
     case clearHave
+    /// "Vaciar lista" once the shopping is done (the freezer stays).
+    case clearList
     case enableNotifications
     case dismissSheet
 }
 
-/// Compra: the continuous list with the three states, products by category, products shared by several recipes
+/// Compra: the continuous list with the three states, loose products in one card, products shared by several recipes
 /// shown once, quick add with product autocomplete, recipe entries item by item, the freezer and "Ya lo tenemos".
 @MainActor
 @Observable
@@ -61,6 +63,7 @@ final class ShoppingViewModel: MVIViewModel {
         let setItemStatus: any SetShoppingItemStatusUseCase
         let removeEntry: any RemoveShoppingEntryUseCase
         let clearHave: any ClearCheckedShoppingEntriesUseCase
+        let clearList: any ClearShoppingListUseCase
         let getNotificationAuthorization: any GetNotificationAuthorizationUseCase
         let requestNotificationAuthorization: any RequestNotificationAuthorizationUseCase
     }
@@ -104,18 +107,8 @@ final class ShoppingViewModel: MVIViewModel {
         )
     }
 
-    func layout(
-        categoryTitle: (ProductCategory) -> String,
-        otherTitle: String,
-        quantity: (Double?, String?) -> String
-    ) -> ShoppingLayout {
-        ShoppingLayout(
-            entries: entries,
-            frozenItems: frozenItems,
-            categoryTitle: categoryTitle,
-            otherTitle: otherTitle,
-            quantity: quantity
-        )
+    func layout(quantity: (Double?, String?) -> String) -> ShoppingLayout {
+        ShoppingLayout(entries: entries, frozenItems: frozenItems, quantity: quantity)
     }
 
     /// Autocomplete for the quick-add field: matching products, then recipes, then the text itself.
@@ -155,6 +148,8 @@ final class ShoppingViewModel: MVIViewModel {
             await remove(row)
         case .clearHave:
             await clearHave()
+        case .clearList:
+            await clearList()
         case .enableNotifications:
             presentedSheet = nil
             _ = try? await useCases.requestNotificationAuthorization.execute()
@@ -268,6 +263,15 @@ final class ShoppingViewModel: MVIViewModel {
     private func clearHave() async {
         do {
             try await useCases.clearHave.execute()
+            feedback = FeedbackEvent(.removed)
+        } catch {
+            toast = .error(error)
+        }
+    }
+
+    private func clearList() async {
+        do {
+            try await useCases.clearList.execute()
             feedback = FeedbackEvent(.removed)
         } catch {
             toast = .error(error)

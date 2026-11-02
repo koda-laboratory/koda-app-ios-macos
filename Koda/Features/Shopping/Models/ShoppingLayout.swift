@@ -60,14 +60,6 @@ struct ShoppingRow: Sendable, Equatable, Identifiable {
     }
 }
 
-/// Pending products of one category.
-struct ShoppingGroup: Sendable, Equatable, Identifiable {
-    let title: String
-    let rows: [ShoppingRow]
-
-    var id: String { title }
-}
-
 /// The shopping screen derived from the continuous list (approved mockup `Shopping`).
 struct ShoppingLayout: Sendable, Equatable {
     /// "En varias recetas": products more than one entry needs, ticked once for all of them.
@@ -75,30 +67,30 @@ struct ShoppingLayout: Sendable, Equatable {
     /// Recipe entries still being bought (without their shared products), expandable item by item. An entry whose
     /// products are all shared has no items here but keeps its card.
     let recipeEntries: [ShoppingEntry]
-    let pendingGroups: [ShoppingGroup]
+    /// "Productos sueltos": products and free text added on their own, in one card like a recipe. Those still to
+    /// buy come first; ticked ones stay in the card, checked, until the list is cleared.
+    let looseRows: [ShoppingRow]
     /// "En el congelador": loose frozen products and frozen products of recipes.
     let frozenRows: [ShoppingRow]
-    /// "Ya lo tenemos": products and completed recipe entries.
+    /// "Ya lo tenemos": completed recipe entries.
     let haveRows: [ShoppingRow]
+    /// Products already handled (at home or in the freezer), counting each product of a recipe and each shared
+    /// product once, as the list shows them.
+    let checkedCount: Int
+    /// Every product on the list, counted the same way as `checkedCount`.
+    let totalCount: Int
 
     var pendingCount: Int {
-        pendingGroups.reduce(0) { $0 + $1.rows.count }
+        looseRows.filter { $0.status == .pending }.count
             + recipeEntries.reduce(0) { $0 + $1.pendingItemCount }
             + sharedRows.filter { $0.status == .pending }.count
     }
 
     var isEmpty: Bool {
-        sharedRows.isEmpty && recipeEntries.isEmpty && pendingGroups.isEmpty && frozenRows.isEmpty
-            && haveRows.isEmpty
+        sharedRows.isEmpty && recipeEntries.isEmpty && looseRows.isEmpty && frozenRows.isEmpty && haveRows.isEmpty
     }
 
-    init(
-        entries: [ShoppingEntry],
-        frozenItems: [FrozenItem],
-        categoryTitle: (ProductCategory) -> String,
-        otherTitle: String,
-        quantity: (Double?, String?) -> String
-    ) {
+    init(entries: [ShoppingEntry], frozenItems: [FrozenItem], quantity: (Double?, String?) -> String) {
         let frozenByEntry = Dictionary(
             frozenItems.compactMap { item in item.shoppingEntryID.map { ($0, item) } },
             uniquingKeysWith: { first, _ in first }
@@ -117,10 +109,13 @@ struct ShoppingLayout: Sendable, Equatable {
 
         var recipes: [ShoppingEntry] = []
         var pending: [ShoppingRow] = []
+        var looseHave: [ShoppingRow] = []
         var frozen: [ShoppingRow] = []
         /// Frozen occurrences of shared products, merged into one freezer row per product below.
         var sharedFrozen: [UUID: [ShoppingRow]] = [:]
         var have: [ShoppingRow] = []
+        var checked = shared.filter { $0.status != .pending }.count
+        var total = shared.count
         func addFrozen(_ row: ShoppingRow, productID: UUID?) {
             guard let productID, sharedProductIDs.contains(productID) else {
                 frozen.append(row)
@@ -142,6 +137,9 @@ struct ShoppingLayout: Sendable, Equatable {
                 }
                 if entry.status == .have {
                     have.append(Self.row(entry, quantity: quantity))
+                    let count = max(entry.items.count, 1)
+                    checked += count
+                    total += count
                     continue
                 }
                 // The card stays even when every product moved to "En varias recetas": it is the only place to
@@ -149,44 +147,43 @@ struct ShoppingLayout: Sendable, Equatable {
                 var visible = entry
                 visible.items = entry.items.filter { !sharedProductIDs.contains($0.productID) }
                 recipes.append(visible)
+                checked += visible.items.filter(\.isChecked).count
+                total += visible.items.count
+                continue
+            }
+            if let productID = entry.productID, sharedProductIDs.contains(productID) {
+                if entry.status == .frozen {
+                    var row = Self.row(entry, quantity: quantity)
+                    row.frozenItem = frozenByEntry[entry.id]
+                    addFrozen(row, productID: productID)
+                }
                 continue
             }
             var row = Self.row(entry, quantity: quantity)
-            if entry.status == .frozen {
+            total += 1
+            switch entry.status {
+            case .pending:
+                pending.append(row)
+            case .have:
+                looseHave.append(row)
+                checked += 1
+            case .frozen:
                 row.frozenItem = frozenByEntry[entry.id]
                 addFrozen(row, productID: entry.productID)
-                continue
+                checked += 1
             }
-            if let productID = entry.productID, sharedProductIDs.contains(productID) { continue }
-            switch entry.status {
-            case .pending: pending.append(row)
-            case .have: have.append(row)
-            case .frozen: break
-            }
-        }
-
-        let categoryOrder = ProductCategory.allCases
-        let sortedPending = pending.sorted { lhs, rhs in
-            let lhsIndex = lhs.isText ? categoryOrder.count : categoryOrder.firstIndex(of: lhs.category ?? .food) ?? 0
-            let rhsIndex = rhs.isText ? categoryOrder.count : categoryOrder.firstIndex(of: rhs.category ?? .food) ?? 0
-            return lhsIndex < rhsIndex
-        }
-        var order: [String] = []
-        var buckets: [String: [ShoppingRow]] = [:]
-        for row in sortedPending {
-            let key = row.isText ? otherTitle : categoryTitle(row.category ?? .food)
-            if buckets[key] == nil { order.append(key) }
-            buckets[key, default: []].append(row)
         }
 
         sharedRows = shared
         recipeEntries = recipes
-        pendingGroups = order.map { ShoppingGroup(title: $0, rows: buckets[$0] ?? []) }
+        looseRows = pending + looseHave
         frozenRows = frozen.map { row in
             guard case .shared(let productID) = row.source, let rows = sharedFrozen[productID] else { return row }
             return Self.mergedFrozenRow(productID: productID, rows: rows)
         }
         haveRows = have
+        checkedCount = checked
+        totalCount = total
     }
 
     /// Products that two or more entries need: loose product entries and the products of recipe entries still

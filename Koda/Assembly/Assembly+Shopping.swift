@@ -32,6 +32,9 @@ extension Assembly {
             container.register(ClearCheckedShoppingEntriesUseCase.self) { resolver in
                 ClearCheckedShoppingEntriesUseCaseImpl(repository: resolver.required(ShoppingRepository.self))
             }
+            container.register(ClearShoppingListUseCase.self) { resolver in
+                ClearShoppingListUseCaseImpl(repository: resolver.required(ShoppingRepository.self))
+            }
             container.register(SetShoppingEntryStatusUseCase.self) { resolver in
                 SetShoppingEntryStatusUseCaseImpl(repository: resolver.required(ShoppingRepository.self))
             }
@@ -80,6 +83,7 @@ extension Assembly {
                 setItemStatus: container.required(SetShoppingItemStatusUseCase.self),
                 removeEntry: container.required(RemoveShoppingEntryUseCase.self),
                 clearHave: container.required(ClearCheckedShoppingEntriesUseCase.self),
+                clearList: container.required(ClearShoppingListUseCase.self),
                 getNotificationAuthorization: container.required(GetNotificationAuthorizationUseCase.self),
                 requestNotificationAuthorization: container.required(RequestNotificationAuthorizationUseCase.self)
             )

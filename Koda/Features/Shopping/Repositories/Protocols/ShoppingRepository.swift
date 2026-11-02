@@ -27,4 +27,8 @@ protocol ShoppingRepository: Sendable {
     /// "Vaciar" on "Ya lo tenemos": removes the entries in `have` (frozen ones stay). Returns how many.
     @discardableResult
     func removeCheckedEntries() async throws(KodaError) -> Int
+    /// "Vaciar lista" once the shopping is done: removes every entry except what is in the freezer (frozen entries
+    /// and recipes with a frozen product keep their defrost reminders). Returns how many.
+    @discardableResult
+    func removeAllEntries() async throws(KodaError) -> Int
 }

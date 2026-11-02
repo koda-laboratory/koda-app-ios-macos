@@ -219,6 +219,29 @@ final class ShoppingRepositoryImpl: ShoppingRepository, Sendable {
         }
     }
 
+    @discardableResult
+    func removeAllEntries() async throws(KodaError) -> Int {
+        let writer = writer
+        return try await database.write { db in
+            // The freezer keeps its defrost reminders: frozen entries and recipes with a frozen product stay.
+            let ids = try String.fetchAll(
+                db,
+                sql: """
+                    SELECT e.id FROM shopping_entries e
+                    WHERE e.deleted_at IS NULL AND e.status != 'frozen'
+                      AND NOT EXISTS (
+                        SELECT 1 FROM shopping_entry_items i
+                        WHERE i.entry_id = e.id AND i.deleted_at IS NULL AND i.status = 'frozen'
+                      )
+                    """
+            )
+            for id in ids {
+                try writer.delete(.shoppingEntries, id: id, in: db)
+            }
+            return ids.count
+        }
+    }
+
     // MARK: - Queries
 
     private static func nextPosition(in db: Database) throws -> Int {

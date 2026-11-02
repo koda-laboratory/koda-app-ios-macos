@@ -7,6 +7,8 @@ struct ShoppingView: View {
     @Environment(\.locale) private var locale
     @FocusState private var isQuickAddFocused: Bool
     @State private var isSharedExpanded = true
+    @State private var isLooseExpanded = true
+    @State private var isConfirmingClear = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(viewModel: ShoppingViewModel) {
@@ -14,98 +16,136 @@ struct ShoppingView: View {
     }
 
     var body: some View {
-        let layout = viewModel.layout(
-            categoryTitle: { String(localized: $0.titleResource).uppercased(with: locale) },
-            otherTitle: String(localized: "shopping.group.other").uppercased(with: locale),
-            quantity: { KodaFormat.quantity($0, unit: $1, locale: locale) }
-        )
+        let layout = viewModel.layout(quantity: { KodaFormat.quantity($0, unit: $1, locale: locale) })
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: KodaSpacing.m) {
+            // The progress stays pinned to the top while the list scrolls under it.
+            LazyVStack(alignment: .leading, spacing: KodaSpacing.m, pinnedViews: [.sectionHeaders]) {
                 ScreenHeader(
                     subtitle: String(localized: "shopping.pending \(layout.pendingCount)"),
                     title: String(localized: "tab.shopping")
-                ) { EmptyView() }
+                ) {
+                    if !layout.isEmpty {
+                        ClearListButton { isConfirmingClear = true }
+                            // On the button, so the dialog points at it (a popover on iOS 26).
+                            .confirmationDialog(
+                                Text("shopping.clear-list.title"),
+                                isPresented: $isConfirmingClear,
+                                titleVisibility: .visible
+                            ) {
+                                Button("shopping.clear-list.confirm", role: .destructive) {
+                                    Task { await viewModel.send(.clearList) }
+                                }
+                                Button("common.cancel", role: .cancel) {}
+                            } message: {
+                                Text("shopping.clear-list.message")
+                            }
+                    }
+                }
                 ShoppingCycleCard(title: cycleTitle, subtitle: cycleSubtitle) {
                     router.selectedTab = .planning
                 }
-                ShoppingQuickAdd(viewModel: viewModel, focus: $isQuickAddFocused)
 
-                if viewModel.state == .ready, layout.isEmpty {
-                    EmptyStateView(titleKey: "shopping.empty.title", messageKey: "shopping.empty.message")
-                }
+                Section {
+                    ShoppingQuickAdd(viewModel: viewModel, focus: $isQuickAddFocused)
 
-                if !layout.sharedRows.isEmpty {
-                    ShoppingRecipeEntryCard(
-                        title: String(localized: "shopping.shared.title"),
-                        subtitle: String(
-                            localized:
-                                "shopping.recipe.left \(layout.sharedRows.filter { $0.status == .pending }.count)"
-                        ),
-                        systemImage: "square.stack",
-                        isExpanded: isSharedExpanded,
-                        rows: layout.sharedRows,
-                        showsRecipes: true,
-                        onToggleExpanded: {
-                            withAnimation(KodaMotion.animation(KodaMotion.disclosure, reduceMotion: reduceMotion)) {
-                                isSharedExpanded.toggle()
+                    if viewModel.state == .ready, layout.isEmpty {
+                        EmptyStateView(titleKey: "shopping.empty.title", messageKey: "shopping.empty.message")
+                    }
+
+                    if !layout.sharedRows.isEmpty {
+                        ShoppingRecipeEntryCard(
+                            title: String(localized: "shopping.shared.title"),
+                            subtitle: String(
+                                localized:
+                                    "shopping.recipe.left \(layout.sharedRows.filter { $0.status == .pending }.count)"
+                            ),
+                            systemImage: "square.stack",
+                            isExpanded: isSharedExpanded,
+                            rows: layout.sharedRows,
+                            showsRecipes: true,
+                            onToggleExpanded: {
+                                withAnimation(KodaMotion.animation(KodaMotion.disclosure, reduceMotion: reduceMotion)) {
+                                    isSharedExpanded.toggle()
+                                }
+                            },
+                            onToggleHave: { row in Task { await viewModel.send(.toggleHave(row)) } },
+                            onToggleFrozen: { row in Task { await viewModel.send(.toggleFrozen(row)) } }
+                        )
+                        .accessibilityIdentifier("shopping-shared")
+                    }
+
+                    ForEach(layout.recipeEntries) { entry in
+                        ShoppingRecipeEntryCard(
+                            title: entry.title,
+                            subtitle: recipeSubtitle(entry),
+                            isExpanded: viewModel.expandedEntryIDs.contains(entry.id),
+                            rows: recipeRows(entry, layout: layout),
+                            onToggleExpanded: { Task { await viewModel.send(.toggleExpanded(entry.id)) } },
+                            onToggleHave: { row in Task { await viewModel.send(.toggleHave(row)) } },
+                            onToggleFrozen: { row in Task { await viewModel.send(.toggleFrozen(row)) } },
+                            onRemove: {
+                                let row = ShoppingRow(
+                                    source: .entry(entry.id),
+                                    title: entry.title,
+                                    quantityText: "",
+                                    status: entry.status,
+                                    category: nil,
+                                    storeNames: [],
+                                    isText: false,
+                                    recipeTitle: nil
+                                )
+                                Task { await viewModel.send(.removeRow(row)) }
                             }
-                        },
-                        onToggleHave: { row in Task { await viewModel.send(.toggleHave(row)) } },
-                        onToggleFrozen: { row in Task { await viewModel.send(.toggleFrozen(row)) } }
-                    )
-                    .accessibilityIdentifier("shopping-shared")
-                }
+                        )
+                        .accessibilityIdentifier("shopping-recipe-\(entry.id)")
+                    }
 
-                ForEach(layout.recipeEntries) { entry in
-                    ShoppingRecipeEntryCard(
-                        title: entry.title,
-                        subtitle: recipeSubtitle(entry),
-                        isExpanded: viewModel.expandedEntryIDs.contains(entry.id),
-                        rows: recipeRows(entry, layout: layout),
-                        onToggleExpanded: { Task { await viewModel.send(.toggleExpanded(entry.id)) } },
-                        onToggleHave: { row in Task { await viewModel.send(.toggleHave(row)) } },
-                        onToggleFrozen: { row in Task { await viewModel.send(.toggleFrozen(row)) } },
-                        onRemove: {
-                            let row = ShoppingRow(
-                                source: .entry(entry.id),
-                                title: entry.title,
-                                quantityText: "",
-                                status: entry.status,
-                                category: nil,
-                                storeNames: [],
-                                isText: false,
-                                recipeTitle: nil
-                            )
-                            Task { await viewModel.send(.removeRow(row)) }
-                        }
-                    )
-                    .accessibilityIdentifier("shopping-recipe-\(entry.id)")
-                }
+                    if !layout.looseRows.isEmpty {
+                        ShoppingRecipeEntryCard(
+                            title: String(localized: "shopping.loose.title"),
+                            subtitle: String(
+                                localized:
+                                    "shopping.recipe.left \(layout.looseRows.filter { $0.status == .pending }.count)"
+                            ),
+                            systemImage: "basket",
+                            isExpanded: isLooseExpanded,
+                            rows: layout.looseRows,
+                            onToggleExpanded: {
+                                withAnimation(KodaMotion.animation(KodaMotion.disclosure, reduceMotion: reduceMotion)) {
+                                    isLooseExpanded.toggle()
+                                }
+                            },
+                            onToggleHave: { row in Task { await viewModel.send(.toggleHave(row)) } },
+                            onToggleFrozen: { row in Task { await viewModel.send(.toggleFrozen(row)) } },
+                            rowMeta: { meta(for: $0) },
+                            onRemoveRow: { row in Task { await viewModel.send(.removeRow(row)) } }
+                        )
+                        .accessibilityIdentifier("shopping-loose")
+                    }
 
-                ForEach(layout.pendingGroups) { group in
-                    VStack(alignment: .leading, spacing: KodaSpacing.xs) {
-                        ListLabel(text: group.title)
-                        ShoppingRowsCard(rows: group.rows, viewModel: viewModel) { row in
-                            meta(for: row)
+                    if !layout.frozenRows.isEmpty {
+                        ShoppingFrozenSection(rows: layout.frozenRows, viewModel: viewModel, slotTimes: slotTimes)
+                    }
+
+                    if !layout.haveRows.isEmpty {
+                        VStack(alignment: .leading, spacing: KodaSpacing.xs) {
+                            ListLabel(
+                                text: String(localized: "shopping.have.title \(layout.haveRows.count)").uppercased(
+                                    with: locale
+                                ),
+                                actionKey: "shopping.clear-have"
+                            ) {
+                                Task { await viewModel.send(.clearHave) }
+                            }
+                            ShoppingRowsCard(rows: layout.haveRows, viewModel: viewModel, dimmed: true) { _ in "" }
                         }
                     }
-                }
-
-                if !layout.frozenRows.isEmpty {
-                    ShoppingFrozenSection(rows: layout.frozenRows, viewModel: viewModel, slotTimes: slotTimes)
-                }
-
-                if !layout.haveRows.isEmpty {
-                    VStack(alignment: .leading, spacing: KodaSpacing.xs) {
-                        ListLabel(
-                            text: String(localized: "shopping.have.title \(layout.haveRows.count)").uppercased(
-                                with: locale
-                            ),
-                            actionKey: "shopping.clear-have"
-                        ) {
-                            Task { await viewModel.send(.clearHave) }
-                        }
-                        ShoppingRowsCard(rows: layout.haveRows, viewModel: viewModel, dimmed: true) { _ in "" }
+                } header: {
+                    if layout.totalCount > 0 {
+                        ShoppingProgressCard(checkedCount: layout.checkedCount, totalCount: layout.totalCount)
+                            .padding(.vertical, KodaSpacing.xs)
+                            // Covers the rows scrolling underneath once pinned.
+                            .background(KodaColor.background)
                     }
                 }
             }
@@ -116,6 +156,12 @@ struct ShoppingView: View {
             .frame(maxWidth: .infinity)
             // A checked product slides into "Ya lo tenemos"; added and removed rows fade in and out.
             .kodaAnimation(value: layout)
+        }
+        // The status bar stays solid, so nothing shows above the pinned progress.
+        .overlay(alignment: .top) {
+            Color.clear
+                .frame(height: 0)
+                .background(KodaColor.background.ignoresSafeArea(edges: .top))
         }
         .background(KodaColor.background)
         .feedbackHaptic(viewModel.feedback)
@@ -180,6 +226,26 @@ struct ShoppingView: View {
         let frozen =
             entry.frozenItemCount > 0 ? String(localized: "shopping.recipe.frozen \(entry.frozenItemCount)") : nil
         return KodaFormat.joined([left, frozen])
+    }
+}
+
+/// "Vaciar lista" in the header, once the shopping is done.
+private struct ClearListButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label("shopping.clear-list", systemImage: "trash")
+                .font(KodaTypography.subheadline.weight(.bold))
+                .foregroundStyle(KodaColor.textPrimary)
+                .padding(.horizontal, KodaSpacing.s + 2)
+                .frame(minHeight: KodaSize.hitTarget - 4)
+                .background(KodaColor.surface, in: Capsule())
+                .overlay { Capsule().strokeBorder(KodaColor.brand.opacity(0.18)) }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("shopping-clear-list")
     }
 }
 

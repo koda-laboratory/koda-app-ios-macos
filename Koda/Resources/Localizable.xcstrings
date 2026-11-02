@@ -6052,6 +6052,74 @@
         }
       }
     },
+    "shopping.clear-list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear list"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaciar lista"
+          }
+        }
+      }
+    },
+    "shopping.clear-list.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear list"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaciar lista"
+          }
+        }
+      }
+    },
+    "shopping.clear-list.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything to buy and everything you have is removed. What's in the freezer stays, with its defrost reminders."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se quita todo lo que hay por comprar y lo que ya tenéis. Lo del congelador se queda, con sus avisos para descongelar."
+          }
+        }
+      }
+    },
+    "shopping.clear-list.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear the shopping list?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Vaciar la lista de la compra?"
+          }
+        }
+      }
+    },
     "shopping.cycle.subtitle %@ %@": {
       "extractionState": "manual",
       "localizations": {
@@ -6307,23 +6375,6 @@
         }
       }
     },
-    "shopping.group.other": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Other"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Otros"
-          }
-        }
-      }
-    },
     "shopping.have.title %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -6341,6 +6392,23 @@
         }
       }
     },
+    "shopping.loose.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loose products"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Productos sueltos"
+          }
+        }
+      }
+    },
     "shopping.pending %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -6354,6 +6422,40 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "%lld por comprar"
+          }
+        }
+      }
+    },
+    "shopping.progress.count %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "shopping.progress.eyebrow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bought"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprado"
           }
         }
       }
