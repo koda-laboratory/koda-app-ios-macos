@@ -220,6 +220,8 @@ private struct PlanningCompactContent: View {
             }
         }
         .platformHaptic(.selection, trigger: viewModel.selectedDay)
+        // Swiping the strip changes week, like the header's ‹ › buttons.
+        .weekSwipe(onPrevious: header.onPrevious, onNext: header.onNext)
         .padding(.top, KodaSpacing.xs)
     }
 
