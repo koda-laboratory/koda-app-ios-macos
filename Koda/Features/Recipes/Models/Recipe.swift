@@ -193,4 +193,19 @@ enum RecipeSuggestions {
             .prefix(limit)
             .map(\.0)
     }
+
+    /// The forgotten recipe "Hoy" suggests. It changes every day, going round the most forgotten recipes, so the
+    /// card does not show the same one for weeks when nobody plans it; a recipe that is eaten leaves the round
+    /// and another one joins it.
+    static func suggestionOfTheDay(
+        _ items: [RecipeCatalogItem],
+        today: LocalDay,
+        excluding planned: Set<UUID> = [],
+        pool: Int = 12
+    ) -> RecipeCatalogItem? {
+        let candidates = forgotten(items, today: today, limit: pool).filter { !planned.contains($0.recipe.id) }
+        guard !candidates.isEmpty else { return nil }
+        let dayNumber = Int((today.startDate(in: .gmt).timeIntervalSince1970 / 86_400).rounded())
+        return candidates[dayNumber % candidates.count]
+    }
 }

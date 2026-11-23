@@ -92,6 +92,7 @@ final class PlanningRepositoryImpl: PlanningRepository, Sendable {
                     draftId: nil,
                     scheduledTime: input.scheduledTime?.databaseValue,
                     skippedAt: nil,
+                    assignedTo: input.assignedTo?.lowercasedString,
                     createdAt: nil,
                     updatedAt: nil,
                     updatedBy: nil,
@@ -134,6 +135,7 @@ final class PlanningRepositoryImpl: PlanningRepository, Sendable {
             record.freeText = update.recipeID == nil ? update.freeText : nil
             record.servings = update.servings
             record.scheduledTime = update.scheduledTime?.databaseValue
+            record.assignedTo = update.assignedTo?.lowercasedString
             try writer.save(record, in: db)
             return try Self.fetchEntry(id: record.id, in: db)
         }
@@ -223,7 +225,7 @@ final class PlanningRepositoryImpl: PlanningRepository, Sendable {
 
     private static let entrySelect = """
         SELECT e.id, e.date, e.slot, e.recipe_id, e.free_text, e.servings, e.note, e.position, e.draft_id,
-               e.scheduled_time, e.skipped_at,
+               e.scheduled_time, e.skipped_at, e.assigned_to,
                r.name AS recipe_name, r.emoji AS recipe_emoji,
                (SELECT c.id FROM consumptions c
                 WHERE c.meal_plan_entry_id = e.id AND c.deleted_at IS NULL LIMIT 1) AS consumption_id
@@ -256,7 +258,8 @@ extension MealPlanEntry {
             draftID: (row["draft_id"] as String?).flatMap(UUID.init(uuidString:)),
             consumptionID: (row["consumption_id"] as String?).flatMap(UUID.init(uuidString:)),
             scheduledTime: (row["scheduled_time"] as String?).flatMap { LocalTime($0) },
-            skippedAt: ISO8601Timestamp.date(from: row["skipped_at"])
+            skippedAt: ISO8601Timestamp.date(from: row["skipped_at"]),
+            assignedTo: (row["assigned_to"] as String?).flatMap(UUID.init(uuidString:))
         )
     }
 }

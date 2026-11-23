@@ -40,17 +40,29 @@ extension Assembly {
             container.register(ObserveWeekPlanUseCase.self) { resolver in
                 ObserveWeekPlanUseCaseImpl(repository: resolver.required(PlanningRepository.self))
             }
+            container.register(ObservePlanDaysUseCase.self) { resolver in
+                ObservePlanDaysUseCaseImpl(repository: resolver.required(PlanningRepository.self))
+            }
             container.register(PlanMealUseCase.self) { resolver in
-                PlanMealUseCaseImpl(repository: resolver.required(PlanningRepository.self))
+                PlanMealUseCaseImpl(
+                    repository: resolver.required(PlanningRepository.self),
+                    shoppingSync: resolver.required(ShoppingPlanSyncService.self)
+                )
             }
             container.register(UpdatePlannedMealUseCase.self) { resolver in
-                UpdatePlannedMealUseCaseImpl(repository: resolver.required(PlanningRepository.self))
+                UpdatePlannedMealUseCaseImpl(
+                    repository: resolver.required(PlanningRepository.self),
+                    shoppingSync: resolver.required(ShoppingPlanSyncService.self)
+                )
             }
             container.register(SkipMealUseCase.self) { resolver in
                 SkipMealUseCaseImpl(repository: resolver.required(PlanningRepository.self))
             }
             container.register(RemovePlannedMealUseCase.self) { resolver in
-                RemovePlannedMealUseCaseImpl(repository: resolver.required(PlanningRepository.self))
+                RemovePlannedMealUseCaseImpl(
+                    repository: resolver.required(PlanningRepository.self),
+                    shoppingSync: resolver.required(ShoppingPlanSyncService.self)
+                )
             }
             container.register(LogConsumptionUseCase.self) { resolver in
                 LogConsumptionUseCaseImpl(repository: resolver.required(PlanningRepository.self))
@@ -84,6 +96,7 @@ extension Assembly {
         PlanningViewModel(
             useCases: PlanningViewModel.UseCases(
                 observeWeekPlan: container.required(ObserveWeekPlanUseCase.self),
+                observePlanDays: container.required(ObservePlanDaysUseCase.self),
                 observePendingDrafts: container.required(ObservePendingDraftsUseCase.self),
                 observeHousehold: container.required(ObserveHouseholdUseCase.self),
                 updatePlannedMeal: container.required(UpdatePlannedMealUseCase.self),

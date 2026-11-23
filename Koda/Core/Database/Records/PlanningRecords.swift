@@ -36,6 +36,8 @@ struct MealPlanEntryRecord: SyncedRecord, Equatable {
     var scheduledTime: String?
     /// "No lo comimos": the meal is not auto-logged again.
     var skippedAt: String?
+    /// The member this meal is for; `nil` = everybody.
+    var assignedTo: String?
     var createdAt: String?
     var updatedAt: String?
     var updatedBy: String?

@@ -43,6 +43,10 @@ enum ShoppingIntent: Sendable {
     case clearList
     case enableNotifications
     case dismissSheet
+    /// "Marcar como revisada": the signed-in member validates the list as it is now.
+    case markReviewed
+    /// Adds a suggested habitual product ("¿Se os olvidan los plátanos?").
+    case addRecurringProduct(RecurringProduct)
 }
 
 /// Compra: the continuous list with the three states, loose products in one card, products shared by several recipes
@@ -64,6 +68,10 @@ final class ShoppingViewModel: MVIViewModel {
         let removeEntry: any RemoveShoppingEntryUseCase
         let clearHave: any ClearCheckedShoppingEntriesUseCase
         let clearList: any ClearShoppingListUseCase
+        let observeCoverages: any ObserveShoppingCoveragesUseCase
+        let observeReviews: any ObserveShoppingReviewsUseCase
+        let markReviewed: any MarkShoppingListReviewedUseCase
+        let loadRecurringProducts: any LoadRecurringProductsUseCase
         let getNotificationAuthorization: any GetNotificationAuthorizationUseCase
         let requestNotificationAuthorization: any RequestNotificationAuthorizationUseCase
     }
@@ -77,6 +85,10 @@ final class ShoppingViewModel: MVIViewModel {
     private(set) var recipes: [Recipe] = []
     private(set) var household: HouseholdContext?
     private(set) var expandedEntryIDs: Set<UUID> = []
+    private(set) var coverages: [ShoppingCoverage] = []
+    private(set) var reviews: [ShoppingReview] = []
+    /// Habitual products missing from the list, offered before validating.
+    private(set) var recurringProducts: [RecurringProduct] = []
     var quickAddText = ""
     var presentedSheet: ShoppingSheet?
     var toast: Toast?
@@ -104,6 +116,20 @@ final class ShoppingViewModel: MVIViewModel {
         return ShoppingCycle(
             today: LocalDay.today(in: timeZone, now: clock()),
             shoppingWeekday: household?.household.settings.shoppingWeekday ?? 5
+        )
+    }
+
+    /// The days the generated list covers and follows, if any.
+    var coveredDays: ClosedRange<LocalDay>? { coverages.span }
+
+    /// Who has reviewed the list, against the list as it is now. `nil` while the list is empty.
+    var reviewBoard: ShoppingReviewBoard? {
+        guard let household, !entries.isEmpty else { return nil }
+        return ShoppingReviewBoard(
+            members: household.household.members,
+            currentUserID: household.userID,
+            reviews: reviews,
+            listSignature: ShoppingList(entries: entries).contentSignature
         )
     }
 
@@ -155,6 +181,10 @@ final class ShoppingViewModel: MVIViewModel {
             _ = try? await useCases.requestNotificationAuthorization.execute()
         case .dismissSheet:
             presentedSheet = nil
+        case .markReviewed:
+            await markReviewed()
+        case .addRecurringProduct(let product):
+            await addRecurring(product)
         }
     }
 
@@ -167,6 +197,8 @@ final class ShoppingViewModel: MVIViewModel {
         let products = useCases.observeProducts.execute()
         let catalog = useCases.observeRecipeCatalog.execute()
         let households = useCases.observeHousehold.execute()
+        let coverages = useCases.observeCoverages.execute()
+        let reviews = useCases.observeReviews.execute()
         observations = [
             Task { [weak self] in
                 for await list in list {
@@ -177,7 +209,15 @@ final class ShoppingViewModel: MVIViewModel {
                         self.expandedEntryIDs = Set(list.entries.filter { $0.kind == .recipe }.map(\.id))
                     }
                     self.state = .ready
+                    // What is missing depends on what is on the list.
+                    await self.reloadRecurringProducts()
                 }
+            },
+            Task { [weak self] in
+                for await coverages in coverages { self?.coverages = coverages }
+            },
+            Task { [weak self] in
+                for await reviews in reviews { self?.reviews = reviews }
             },
             Task { [weak self] in
                 for await items in frozen { self?.frozenItems = items }
@@ -264,6 +304,31 @@ final class ShoppingViewModel: MVIViewModel {
         do {
             try await useCases.clearHave.execute()
             feedback = FeedbackEvent(.removed)
+        } catch {
+            toast = .error(error)
+        }
+    }
+
+    private func reloadRecurringProducts() async {
+        recurringProducts = (try? await useCases.loadRecurringProducts.execute()) ?? []
+    }
+
+    private func markReviewed() async {
+        do {
+            try await useCases.markReviewed.execute(list: ShoppingList(entries: entries))
+            feedback = FeedbackEvent(.completed)
+            toast = Toast(messageKey: "shopping.review.toast.done")
+        } catch {
+            toast = .error(error)
+        }
+    }
+
+    private func addRecurring(_ product: RecurringProduct) async {
+        do {
+            try await useCases.addShoppingEntry.execute(
+                NewShoppingEntry(item: .product(product.productID), quantity: nil, unit: nil)
+            )
+            feedback = FeedbackEvent(.added)
         } catch {
             toast = .error(error)
         }

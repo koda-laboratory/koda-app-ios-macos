@@ -36,11 +36,14 @@ enum PlanningIntent: Sendable {
     /// Drag and drop between cells (Mac grid) or "Mover a…".
     case moveMeal(entryID: UUID, day: LocalDay, slot: MealSlot)
     case generateShopping
+    /// "Generar compra" finished: confirm it and say the list now follows the planning.
+    case shoppingGenerated(added: Int)
     case discardDraft(MealPlanDraft)
     case dismissSheet
 }
 
-/// Planning: the week (Monday–Sunday) with its slots, drafts, moving meals and "Generar compra".
+/// Planning: a continuous run of days on the iPhone (the day strip and the day list move together, day by day) and
+/// the week grid (Monday–Sunday) on the Mac, with drafts, moving meals and "Generar compra".
 @MainActor
 @Observable
 final class PlanningViewModel: MVIViewModel {
@@ -50,6 +53,10 @@ final class PlanningViewModel: MVIViewModel {
     private(set) var draftAction = PlanningDraftActionState.idle
     private(set) var week: WeekPlan?
     private(set) var weekStart: LocalDay
+    /// The days the timeline shows; it grows as the selection approaches either end.
+    private(set) var timelineRange: ClosedRange<LocalDay>
+    /// Planned meals of the timeline days that have any.
+    private(set) var timelineMeals: [LocalDay: [MealPlanEntry]] = [:]
     private(set) var drafts: [MealPlanDraft] = []
     private(set) var household: HouseholdContext?
     private(set) var now: Date
@@ -61,6 +68,7 @@ final class PlanningViewModel: MVIViewModel {
     /// The use cases Planning depends on.
     struct UseCases {
         let observeWeekPlan: any ObserveWeekPlanUseCase
+        let observePlanDays: any ObservePlanDaysUseCase
         let observePendingDrafts: any ObservePendingDraftsUseCase
         let observeHousehold: any ObserveHouseholdUseCase
         let updatePlannedMeal: any UpdatePlannedMealUseCase
@@ -72,6 +80,14 @@ final class PlanningViewModel: MVIViewModel {
     @ObservationIgnored private let clock: @Sendable () -> Date
     @ObservationIgnored private var observations: [Task<Void, Never>]?
     @ObservationIgnored private var weekObservation: Task<Void, Never>?
+    @ObservationIgnored private var timelineObservation: Task<Void, Never>?
+
+    /// Days shown before today when the screen opens, and how far ahead.
+    private static let timelinePast = 28
+    private static let timelineFuture = 84
+    /// The timeline grows by this much once the selection is this close to an end.
+    private static let timelineStep = 56
+    private static let timelineMargin = 14
 
     // MARK: - Lifecycle
 
@@ -83,11 +99,13 @@ final class PlanningViewModel: MVIViewModel {
         self.now = now
         self.weekStart = today.startOfWeek
         self.selectedDay = today
+        self.timelineRange = today.adding(days: -Self.timelinePast)...today.adding(days: Self.timelineFuture)
     }
 
     deinit {
         observations?.forEach { $0.cancel() }
         weekObservation?.cancel()
+        timelineObservation?.cancel()
     }
 
     // MARK: - Derived
@@ -97,6 +115,16 @@ final class PlanningViewModel: MVIViewModel {
     var slotTimes: SlotTimes { household?.household.settings.slotTimes ?? .default }
     var shoppingCycle: ShoppingCycle {
         ShoppingCycle(today: today, shoppingWeekday: household?.household.settings.shoppingWeekday ?? 5)
+    }
+
+    /// Every day of the timeline, in order, with its meals (empty days included, so any day can be scrolled to).
+    var timelineDays: [DayPlan] {
+        LocalDay.days(in: timelineRange).map { DayPlan(day: $0, meals: timelineMeals[$0] ?? []) }
+    }
+
+    /// The member a meal is for, when it is not for everybody.
+    func assignee(of entry: MealPlanEntry) -> HouseholdMember? {
+        household?.household.member(entry.assignedTo)
     }
 
     /// Slots shown as rows: breakfast, lunch and dinner, plus snack when the week has one.
@@ -127,14 +155,13 @@ final class PlanningViewModel: MVIViewModel {
         case .tick:
             now = clock()
         case .previousWeek:
-            showWeek(weekStart.adding(days: -7))
+            select(selectedDay.adding(days: -7))
         case .nextWeek:
-            showWeek(weekStart.adding(days: 7))
+            select(selectedDay.adding(days: 7))
         case .goToToday:
-            selectedDay = today
-            showWeek(today.startOfWeek)
+            select(today)
         case .selectDay(let day):
-            selectedDay = day
+            select(day)
         case .addMeal(let day, let slot):
             presentedSheet = .planMeal(.new(day: day, slot: slot, recipeID: nil))
         case .editMeal(let entry):
@@ -145,6 +172,8 @@ final class PlanningViewModel: MVIViewModel {
             await move(entryID: entryID, to: day, slot: slot)
         case .generateShopping:
             presentedSheet = .generateShopping
+        case .shoppingGenerated(let added):
+            if added > 0 { toast = Toast(messageKey: "generate.toast.done") }
         case .discardDraft(let draft):
             await discard(draft)
         case .dismissSheet:
@@ -167,15 +196,44 @@ final class PlanningViewModel: MVIViewModel {
             },
         ]
         observeWeek()
+        observeTimeline()
     }
 
-    private func showWeek(_ start: LocalDay) {
-        guard start != weekStart || weekObservation == nil else { return }
-        weekStart = start
-        if !(start...start.adding(days: 6)).contains(selectedDay) {
-            selectedDay = (start...start.adding(days: 6)).contains(today) ? today : start
+    /// Selects a day: the week of the Mac grid follows it and the timeline grows when it gets close to an end.
+    private func select(_ day: LocalDay) {
+        selectedDay = day
+        let start = day.startOfWeek
+        if start != weekStart {
+            weekStart = start
+            if weekObservation != nil { observeWeek() }
         }
-        observeWeek()
+        extendTimeline(around: day)
+    }
+
+    private func extendTimeline(around day: LocalDay) {
+        var lower = timelineRange.lowerBound
+        var upper = timelineRange.upperBound
+        if day < lower.adding(days: Self.timelineMargin) {
+            lower = min(lower, day).adding(days: -Self.timelineStep)
+        }
+        if day > upper.adding(days: -Self.timelineMargin) {
+            upper = max(upper, day).adding(days: Self.timelineStep)
+        }
+        guard lower != timelineRange.lowerBound || upper != timelineRange.upperBound else { return }
+        timelineRange = lower...upper
+        if timelineObservation != nil { observeTimeline() }
+    }
+
+    private func observeTimeline() {
+        timelineObservation?.cancel()
+        let stream = useCases.observePlanDays.execute(from: timelineRange.lowerBound, through: timelineRange.upperBound)
+        timelineObservation = Task { [weak self] in
+            for await days in stream {
+                self?.timelineMeals = Dictionary(
+                    uniqueKeysWithValues: days.filter { !$0.meals.isEmpty }.map { ($0.day, $0.meals) }
+                )
+            }
+        }
     }
 
     private func observeWeek() {
@@ -210,7 +268,8 @@ final class PlanningViewModel: MVIViewModel {
                     recipeID: entry.recipeID,
                     freeText: entry.freeText,
                     servings: entry.servings,
-                    scheduledTime: entry.scheduledTime
+                    scheduledTime: entry.scheduledTime,
+                    assignedTo: entry.assignedTo
                 )
             )
         } catch {

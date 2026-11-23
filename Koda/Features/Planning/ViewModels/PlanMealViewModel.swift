@@ -27,6 +27,8 @@ final class PlanMealViewModel: FormViewModel {
     private(set) var state = PlanMealState.idle
     private(set) var recipes: [RecipeCatalogItem] = []
     private(set) var slotTimes = SlotTimes.default
+    /// Who the meal can be for (the members of the household).
+    private(set) var members: [HouseholdMember] = []
     var form: PlanMealFormState
     var searchText = ""
     var toast: Toast?
@@ -56,13 +58,19 @@ final class PlanMealViewModel: FormViewModel {
         self.observeHousehold = observeHousehold
         switch request {
         case .new(let day, let slot, let recipeID):
-            form = PlanMealFormState(day: day, slot: slot, recipeID: recipeID, time: SlotTimes.default[slot])
+            form = PlanMealFormState(
+                day: day,
+                slot: slot,
+                recipeIDs: recipeID.map { [$0] } ?? [],
+                time: SlotTimes.default[slot]
+            )
         case .edit(let entry):
             form = PlanMealFormState(
                 day: entry.day,
                 slot: entry.slot,
                 kind: entry.isRecipe ? .recipe : .text,
-                recipeID: entry.recipeID,
+                recipeIDs: entry.recipeID.map { [$0] } ?? [],
+                assignedTo: entry.assignedTo,
                 freeText: entry.freeText ?? "",
                 usesCustomTime: entry.scheduledTime != nil,
                 time: entry.scheduledTime ?? SlotTimes.default[entry.slot],
@@ -82,8 +90,9 @@ final class PlanMealViewModel: FormViewModel {
         return false
     }
 
-    var selectedRecipe: Recipe? {
-        form.recipeID.flatMap { id in recipes.first { $0.id == id }?.recipe }
+    /// The chosen recipes, in the order they were picked.
+    var selectedRecipes: [Recipe] {
+        form.recipeIDs.compactMap { id in recipes.first { $0.id == id }?.recipe }
     }
 
     /// Recipes matching the search, those suited to the slot first.
@@ -102,7 +111,7 @@ final class PlanMealViewModel: FormViewModel {
     }
 
     var defaultTime: LocalTime { slotTimes[form.slot] }
-    var showsRecipeError: Bool { state == .invalidForm && form.kind == .recipe && form.recipeID == nil }
+    var showsRecipeError: Bool { state == .invalidForm && form.kind == .recipe && form.recipeIDs.isEmpty }
     var showsTextError: Bool { state == .invalidForm && form.kind == .text && form.trimmedText.isEmpty }
 
     // MARK: - Intents
@@ -113,7 +122,14 @@ final class PlanMealViewModel: FormViewModel {
             startObserving()
         case .selectRecipe(let id):
             form.kind = .recipe
-            form.recipeID = id
+            if isEditing {
+                // An existing meal is one recipe: picking another swaps it.
+                form.recipeIDs = [id]
+            } else if let index = form.recipeIDs.firstIndex(of: id) {
+                form.recipeIDs.remove(at: index)
+            } else {
+                form.recipeIDs.append(id)
+            }
             if state == .invalidForm { state = .idle }
         case .save:
             await save()
@@ -136,6 +152,7 @@ final class PlanMealViewModel: FormViewModel {
                 for await household in households {
                     guard let self, let household else { continue }
                     self.slotTimes = household.household.settings.slotTimes
+                    self.members = household.household.members
                     if !self.form.usesCustomTime { self.form.time = self.slotTimes[self.form.slot] }
                 }
             },
@@ -149,21 +166,27 @@ final class PlanMealViewModel: FormViewModel {
             return
         }
         state = .saving
-        let recipeID = form.kind == .recipe ? form.recipeID : nil
+        let recipeIDs = form.kind == .recipe ? form.recipeIDs : []
+        let recipeID = recipeIDs.first
         let freeText = form.kind == .text ? form.trimmedText : nil
         do {
             switch request {
             case .new:
-                try await planMeal.execute(
-                    NewMealPlanEntry(
-                        day: form.day,
-                        slot: form.slot,
-                        recipeID: recipeID,
-                        freeText: freeText,
-                        servings: recipeID == nil ? nil : form.servings,
-                        scheduledTime: form.scheduledTime
+                // One entry per recipe (or one for the free text), all in the same day and slot.
+                let meals: [UUID?] = recipeIDs.isEmpty ? [nil] : recipeIDs.map(Optional.some)
+                for mealRecipeID in meals {
+                    try await planMeal.execute(
+                        NewMealPlanEntry(
+                            day: form.day,
+                            slot: form.slot,
+                            recipeID: mealRecipeID,
+                            freeText: freeText,
+                            servings: mealRecipeID == nil ? nil : form.servings,
+                            scheduledTime: form.scheduledTime,
+                            assignedTo: form.assignedTo
+                        )
                     )
-                )
+                }
             case .edit(let entry):
                 try await updatePlannedMeal.execute(
                     entryID: entry.id,
@@ -173,7 +196,8 @@ final class PlanMealViewModel: FormViewModel {
                         recipeID: recipeID,
                         freeText: freeText,
                         servings: recipeID == nil ? nil : form.servings,
-                        scheduledTime: form.scheduledTime
+                        scheduledTime: form.scheduledTime,
+                        assignedTo: form.assignedTo
                     )
                 )
             }

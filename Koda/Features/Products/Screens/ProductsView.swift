@@ -29,7 +29,9 @@ struct ProductsView: View {
                 Section {
                     ForEach(section.products) { product in
                         NavigationLink(value: AppRoute.product(id: product.id)) {
-                            ProductRow(product: product, stores: viewModel.storeNames(for: product))
+                            ProductRow(product: product, stores: viewModel.storeNames(for: product)) {
+                                Task { await viewModel.send(.addToShopping(product)) }
+                            }
                         }
                         .swipeActions {
                             Button("products.delete", systemImage: "trash", role: .destructive) {
@@ -110,6 +112,7 @@ private struct ProductActions: View {
 private struct ProductRow: View {
     let product: Product
     let stores: [String]
+    let onAddToShopping: () -> Void
 
     var body: some View {
         HStack(spacing: KodaSpacing.s) {
@@ -134,6 +137,18 @@ private struct ProductRow: View {
                     .foregroundStyle(KodaColor.brandText)
                     .accessibilityLabel(Text("product.favorite"))
             }
+            // One tap to the shopping list, without opening the product (borderless: the row still navigates).
+            Button(action: onAddToShopping) {
+                Image(systemName: "cart.badge.plus")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(KodaColor.brandText)
+                    .frame(width: KodaSize.hitTarget, height: KodaSize.hitTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .help(Text("products.add-to-shopping"))
+            .accessibilityLabel(Text("products.add-to-shopping"))
+            .accessibilityIdentifier("product-add-to-shopping-\(product.id)")
         }
     }
 }

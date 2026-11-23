@@ -6,8 +6,12 @@ struct GenerateShoppingSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
-    init(viewModel: GenerateShoppingViewModel) {
+    /// Called with the number of recipes added, right before the sheet closes.
+    private let onCompleted: (Int) -> Void
+
+    init(viewModel: GenerateShoppingViewModel, onCompleted: @escaping (Int) -> Void = { _ in }) {
         _viewModel = State(initialValue: viewModel)
+        self.onCompleted = onCompleted
     }
 
     var body: some View {
@@ -76,7 +80,10 @@ struct GenerateShoppingSheet: View {
             if case .completed = state { true } else { false }
         }
         .onChange(of: viewModel.state) {
-            if case .completed = viewModel.state { dismiss() }
+            if case .completed(let added) = viewModel.state {
+                onCompleted(added)
+                dismiss()
+            }
         }
     }
 

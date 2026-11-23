@@ -54,6 +54,7 @@ struct RecipesViewModelTests {
                     repository: environment.recipes,
                     expansionService: environment.expansion
                 ),
+                saveProduct: SaveProductUseCaseImpl(repository: environment.products),
                 deleteRecipe: DeleteRecipeUseCaseImpl(repository: environment.recipes)
             )
         )
@@ -89,6 +90,40 @@ struct RecipesViewModelTests {
         #expect(detail.ingredients.first?.quantity == 300)
     }
 
+    @Test("The ingredient picker creates a product that does not exist and adds it; an existing name is reused")
+    func editorCreatesIngredient() async throws {
+        let environment = try await FeatureEnvironment.make()
+        let rice = try await environment.product("Arroz")
+        let viewModel = RecipeEditorViewModel(
+            recipeID: nil,
+            useCases: RecipeEditorViewModel.UseCases(
+                observeDetail: ObserveRecipeDetailUseCaseImpl(repository: environment.recipes),
+                observeProducts: environment.observeProducts,
+                observeCatalog: environment.observeCatalog,
+                saveRecipe: SaveRecipeWithContentsUseCaseImpl(
+                    repository: environment.recipes,
+                    expansionService: environment.expansion
+                ),
+                saveProduct: SaveProductUseCaseImpl(repository: environment.products),
+                deleteRecipe: DeleteRecipeUseCaseImpl(repository: environment.recipes)
+            )
+        )
+        await viewModel.send(.appeared)
+        #expect(await eventually { viewModel.products.count == 1 })
+
+        await viewModel.send(.createIngredient(name: "  vino tinto "))
+        #expect(viewModel.form.ingredients.map(\.productName) == ["Vino tinto"])
+        #expect(await eventually { viewModel.products.map(\.name).contains("Vino tinto") })
+
+        // The same name again (whatever the case) reuses the catalog product instead of duplicating it.
+        await viewModel.send(.createIngredient(name: "ARROZ"))
+        #expect(viewModel.form.ingredients.last?.productID == rice.id)
+        #expect(viewModel.ingredientProductIDs.count == 2)
+        #expect(try await TestDatabase.count("products", in: environment.database) == 2)
+        await viewModel.send(.createIngredient(name: "   "))
+        #expect(viewModel.form.ingredients.count == 2)
+    }
+
     @Test("Editing loads the recipe, replaces its ingredients and refuses including itself")
     func editorEdit() async throws {
         let environment = try await FeatureEnvironment.make()
@@ -105,6 +140,7 @@ struct RecipesViewModelTests {
                     repository: environment.recipes,
                     expansionService: environment.expansion
                 ),
+                saveProduct: SaveProductUseCaseImpl(repository: environment.products),
                 deleteRecipe: DeleteRecipeUseCaseImpl(repository: environment.recipes)
             )
         )

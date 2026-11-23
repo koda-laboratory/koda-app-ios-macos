@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Planning (approved mockups `Planning` on iPhone and `MacPlanning` on the Mac): one screen whose layout adapts
-/// to the width — day sections on a compact iPhone, the 7 × slots grid with drag and drop on the Mac.
+/// to the width — a continuous run of days on a compact iPhone, the 7 × slots grid with drag and drop on the Mac.
 struct PlanningView: View {
     @State private var viewModel: PlanningViewModel
     @Environment(AppRouter.self) private var router
@@ -45,7 +45,10 @@ struct PlanningView: View {
             case .planMeal(let request):
                 PlanMealSheet(viewModel: Assembly.makePlanMealViewModel(request: request, container: container))
             case .generateShopping:
-                GenerateShoppingSheet(viewModel: Assembly.makeGenerateShoppingViewModel(container: container))
+                GenerateShoppingSheet(
+                    viewModel: Assembly.makeGenerateShoppingViewModel(container: container),
+                    onCompleted: { added in Task { await viewModel.send(.shoppingGenerated(added: added)) } }
+                )
             }
         }
         .task { await viewModel.send(.appeared) }
@@ -123,110 +126,94 @@ private struct WeekNavButton: View {
     }
 }
 
-/// iPhone: week strip, draft, day sections and the "Generar compra" button.
+/// iPhone: a continuous run of days. The day strip and the day list scroll one day at a time and stay in step: the
+/// selected day of the strip is the first day of the list.
 private struct PlanningCompactContent: View {
     @Bindable var viewModel: PlanningViewModel
     let header: PlanningHeader
     @Environment(AppRouter.self) private var router
     @Environment(\.locale) private var locale
-
-    /// Scroll targets: the header, and a marker above each day card (the cards' own identity is their day, so
-    /// the markers need distinct ids).
-    private enum ScrollTarget: Hashable {
-        case top
-        case day(LocalDay)
-    }
-    /// Height of the week strip, so a day scrolled to sits just below the pinned strip instead of behind it.
-    @State private var stripHeight: CGFloat = 0
-    /// Height of the title header: once scrolled past it, the strip pins to the top.
-    @State private var headerHeight: CGFloat = 0
-    @State private var isStripPinned = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// The first day in view of the list. The list writes it while it scrolls and reads it to jump to a day.
+    @State private var listDay: LocalDay?
+    /// The day in the centre of the strip.
+    @State private var stripDay: LocalDay?
+
+    init(viewModel: PlanningViewModel, header: PlanningHeader) {
+        self.viewModel = viewModel
+        self.header = header
+        // Before the first layout, so the list opens on the selected day instead of scrolling to it.
+        _listDay = State(initialValue: viewModel.selectedDay)
+        _stripDay = State(initialValue: viewModel.selectedDay)
+    }
+
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                // A plain VStack (one week is short): every day exists, so the strip can scroll to any of them.
-                VStack(alignment: .leading, spacing: KodaSpacing.l - 6) {
-                    PlanningHeader(
-                        subtitle: header.subtitle,
-                        range: header.range,
-                        onPrevious: header.onPrevious,
-                        onToday: {
-                            // "Hoy" may stay in the same week, so it scrolls up itself.
-                            header.onToday()
-                            withAnimation(KodaMotion.animation(reduceMotion: reduceMotion)) {
-                                proxy.scrollTo(ScrollTarget.top, anchor: .top)
-                            }
-                        },
-                        onNext: header.onNext
-                    )
-                    .id(ScrollTarget.top)
-                    .onGeometryChange(for: CGFloat.self) {
-                        $0.size.height
-                    } action: {
-                        headerHeight = $0
-                    }
-                    weekStrip(proxy)
-                        .opacity(isStripPinned ? 0 : 1)
-                        .onGeometryChange(for: CGFloat.self) {
-                            $0.size.height
-                        } action: {
-                            stripHeight = $0
-                        }
-                    dayContent
+        // The header sits above the list, not over it: the top of the list is where the first day starts, so the
+        // day the list is scrolled to is fully in view.
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: KodaSpacing.s) {
+                header
+                DayStrip(days: stripDays, selected: viewModel.selectedDay, position: $stripDay) { day in
+                    Task { await viewModel.send(.selectDay(day)) }
                 }
-                .padding(.horizontal, KodaSpacing.l - 4)
-                .padding(.top, KodaSpacing.s)
-                .padding(.bottom, KodaSpacing.xl * 4)
+                .platformHaptic(.selection, trigger: viewModel.selectedDay)
+                drafts
             }
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentOffset.y + geometry.contentInsets.top
-                    > KodaSpacing.s + headerHeight + KodaSpacing.l - 6 - KodaSpacing.xs
-            } action: { _, pinned in
-                isStripPinned = pinned
-            }
-            .overlay(alignment: .top) {
-                if isStripPinned {
-                    weekStrip(proxy)
-                        .padding(.horizontal, KodaSpacing.l - 4)
-                        .padding(.bottom, KodaSpacing.xs)
-                        .background(KodaColor.background.ignoresSafeArea(edges: .top))
-                }
-            }
-            .onChange(of: viewModel.weekStart) {
-                // Changing week starts again from the top instead of jumping to a day.
-                withAnimation(KodaMotion.animation(reduceMotion: reduceMotion)) {
-                    proxy.scrollTo(ScrollTarget.top, anchor: .top)
-                }
-            }
-            .safeAreaInset(edge: .bottom) {
-                GenerateShoppingButton(cycle: viewModel.shoppingCycle) {
-                    Task { await viewModel.send(.generateShopping) }
-                }
-                .padding(.horizontal, KodaSpacing.l - 4)
-                .padding(.bottom, KodaSpacing.s)
-            }
-        }
-    }
+            .padding(.horizontal, KodaSpacing.l - 4)
+            .padding(.top, KodaSpacing.s)
+            .padding(.bottom, KodaSpacing.s)
 
-    /// The week strip, inline under the title and pinned to the top once the title scrolls away.
-    private func weekStrip(_ proxy: ScrollViewProxy) -> some View {
-        WeekStrip(days: stripDays, selected: viewModel.selectedDay) { day in
-            Task { await viewModel.send(.selectDay(day)) }
-            // A day of the strip brings its card into view, below the pinned strip.
+            dayList
+        }
+        .safeAreaInset(edge: .bottom) {
+            GenerateShoppingButton(cycle: viewModel.shoppingCycle) {
+                Task { await viewModel.send(.generateShopping) }
+            }
+            .padding(.horizontal, KodaSpacing.l - 4)
+            .padding(.bottom, KodaSpacing.s)
+        }
+        .onChange(of: listDay) {
+            // The list scrolled to another day: the selection follows it.
+            guard let listDay, listDay != viewModel.selectedDay else { return }
+            Task { await viewModel.send(.selectDay(listDay)) }
+        }
+        .onChange(of: viewModel.selectedDay) {
+            // A day chosen in the strip, "Hoy" or ‹ ›: the list goes to it; the strip keeps it in the centre.
             withAnimation(KodaMotion.animation(reduceMotion: reduceMotion)) {
-                proxy.scrollTo(ScrollTarget.day(day), anchor: .top)
+                if listDay != viewModel.selectedDay { listDay = viewModel.selectedDay }
+                stripDay = viewModel.selectedDay
             }
         }
-        .platformHaptic(.selection, trigger: viewModel.selectedDay)
-        // Swiping the strip changes week, like the header's ‹ › buttons.
-        .weekSwipe(onPrevious: header.onPrevious, onNext: header.onNext)
-        .padding(.top, KodaSpacing.xs)
     }
 
-    /// Drafts and the day cards.
-    @ViewBuilder private var dayContent: some View {
+    private var dayList: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: KodaSpacing.l - 6) {
+                ForEach(viewModel.timelineDays) { day in
+                    PlanningDayCard(
+                        day: day,
+                        title: title(for: day.day),
+                        slots: slots(for: day),
+                        slotTimes: viewModel.slotTimes,
+                        isEaten: viewModel.isEaten,
+                        assignee: { viewModel.assignee(of: $0)?.displayName },
+                        onAdd: { slot in Task { await viewModel.send(.addMeal(day.day, slot)) } },
+                        onEdit: { entry in Task { await viewModel.send(.editMeal(entry)) } },
+                        onRemove: { entry in Task { await viewModel.send(.removeMeal(entry)) } },
+                        onViewRecipe: { recipeID in router.navigate(to: .recipe(id: recipeID), in: .planning) }
+                    )
+                }
+            }
+            .scrollTargetLayout()
+            .padding(.horizontal, KodaSpacing.l - 4)
+            .padding(.bottom, KodaSpacing.xl * 4)
+        }
+        .scrollPosition(id: $listDay, anchor: .top)
+    }
+
+    /// Pending drafts, under the strip so they are in view whatever day the list shows.
+    @ViewBuilder private var drafts: some View {
         ForEach(viewModel.drafts) { draft in
             PlanningDraftCard(
                 draft: draft,
@@ -235,30 +222,10 @@ private struct PlanningCompactContent: View {
                 onDiscard: { Task { await viewModel.send(.discardDraft(draft)) } }
             )
         }
-        ForEach(viewModel.week?.days ?? []) { day in
-            PlanningDayCard(
-                day: day,
-                title: title(for: day.day),
-                slots: viewModel.visibleSlots,
-                slotTimes: viewModel.slotTimes,
-                isEaten: viewModel.isEaten,
-                onAdd: { slot in Task { await viewModel.send(.addMeal(day.day, slot)) } },
-                onEdit: { entry in Task { await viewModel.send(.editMeal(entry)) } },
-                onRemove: { entry in Task { await viewModel.send(.removeMeal(entry)) } }
-            )
-            .background(alignment: .top) {
-                // The scroll target starts a strip's height above the card, so scrolling it to the
-                // top leaves the card right under the pinned strip.
-                Color.clear
-                    .frame(height: stripHeight + KodaSpacing.s + KodaSpacing.xs)
-                    .id(ScrollTarget.day(day.day))
-                    .padding(.top, -(stripHeight + KodaSpacing.s + KodaSpacing.xs))
-            }
-        }
     }
 
     private var stripDays: [WeekStrip.Day] {
-        (viewModel.week?.days ?? []).map { day in
+        viewModel.timelineDays.map { day in
             let main = [MealSlot.lunch, .dinner].filter { !day.meals(in: $0).isEmpty }.count
             return WeekStrip.Day(
                 day: day.day,
@@ -266,6 +233,11 @@ private struct PlanningCompactContent: View {
                 fill: day.meals.isEmpty ? 0 : (main == 2 ? 2 : 1)
             )
         }
+    }
+
+    /// Breakfast, lunch and dinner, plus the snack on the days that have one.
+    private func slots(for day: DayPlan) -> [MealSlot] {
+        day.meals(in: .snack).isEmpty ? [.breakfast, .lunch, .dinner] : MealSlot.allCases
     }
 
     private func title(for day: LocalDay) -> String {
@@ -329,9 +301,11 @@ private struct PlanningGridContent: View {
                         today: viewModel.today,
                         nextEntryID: viewModel.nextEntryID,
                         isEaten: viewModel.isEaten,
+                        assignee: { viewModel.assignee(of: $0)?.displayName },
                         onAdd: { day, slot in Task { await viewModel.send(.addMeal(day, slot)) } },
                         onEdit: { entry in Task { await viewModel.send(.editMeal(entry)) } },
                         onRemove: { entry in Task { await viewModel.send(.removeMeal(entry)) } },
+                        onViewRecipe: { recipeID in router.navigate(to: .recipe(id: recipeID), in: .planning) },
                         onMove: { id, day, slot in
                             Task { await viewModel.send(.moveMeal(entryID: id, day: day, slot: slot)) }
                         }

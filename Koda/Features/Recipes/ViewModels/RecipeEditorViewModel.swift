@@ -15,6 +15,8 @@ enum RecipeEditorState: Sendable, Equatable {
 enum RecipeEditorIntent: Sendable {
     case appeared
     case addIngredient(Product)
+    /// The searched product does not exist ("vino tinto"): create it and add it as an ingredient.
+    case createIngredient(name: String)
     case removeIngredients(IndexSet)
     case addComponent(Recipe)
     case removeComponents(IndexSet)
@@ -35,6 +37,7 @@ final class RecipeEditorViewModel: FormViewModel {
         let observeProducts: any ObserveProductsUseCase
         let observeCatalog: any ObserveRecipeCatalogUseCase
         let saveRecipe: any SaveRecipeWithContentsUseCase
+        let saveProduct: any SaveProductUseCase
         let deleteRecipe: any DeleteRecipeUseCase
     }
 
@@ -67,6 +70,9 @@ final class RecipeEditorViewModel: FormViewModel {
     var isEditing: Bool { recipeID != nil }
     var showsNameError: Bool { state == .invalidForm && form.trimmedName.isEmpty }
 
+    /// Products already used as ingredients (marked in the picker).
+    var ingredientProductIDs: Set<UUID> { Set(form.ingredients.map(\.productID)) }
+
     /// Recipes that can be included (not itself, not already included).
     var includableRecipes: [Recipe] {
         let included = Set(form.components.map(\.childRecipeID))
@@ -80,16 +86,9 @@ final class RecipeEditorViewModel: FormViewModel {
         case .appeared:
             await start()
         case .addIngredient(let product):
-            form.ingredients.append(
-                .init(
-                    id: UUID(),
-                    ingredientID: nil,
-                    productID: product.id,
-                    productName: product.name,
-                    quantityText: "",
-                    unit: product.defaultUnit ?? ""
-                )
-            )
+            addIngredient(product)
+        case .createIngredient(let name):
+            await createIngredient(named: name)
         case .removeIngredients(let offsets):
             form.ingredients.remove(atOffsets: offsets)
         case .addComponent(let recipe):
@@ -112,6 +111,34 @@ final class RecipeEditorViewModel: FormViewModel {
     }
 
     // MARK: - Private Methods
+
+    private func addIngredient(_ product: Product) {
+        form.ingredients.append(
+            .init(
+                id: UUID(),
+                ingredientID: nil,
+                productID: product.id,
+                productName: product.name,
+                quantityText: "",
+                unit: product.defaultUnit ?? ""
+            )
+        )
+    }
+
+    /// Creates the product in the catalog (food, no unit: it can be completed later) and adds it to the recipe.
+    private func createIngredient(named name: String) async {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if let existing = products.first(where: { $0.name.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+            addIngredient(existing)
+            return
+        }
+        do {
+            addIngredient(try await useCases.saveProduct.execute(ProductInput(name: trimmed.capitalizedFirst)))
+        } catch {
+            toast = .error(error)
+        }
+    }
 
     private func start() async {
         if observations == nil {

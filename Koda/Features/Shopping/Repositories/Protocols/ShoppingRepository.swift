@@ -31,4 +31,29 @@ protocol ShoppingRepository: Sendable {
     /// and recipes with a frozen product keep their defrost reminders). Returns how many.
     @discardableResult
     func removeAllEntries() async throws(KodaError) -> Int
+
+    // MARK: - Planning link
+
+    /// The live recipe entry generated for a planned meal, if any.
+    func entry(forMealPlanEntryID id: UUID) async throws(KodaError) -> ShoppingEntry?
+    /// Swaps a recipe entry for another recipe or servings in one transaction, keeping its place in the list and the
+    /// state of the products both have.
+    @discardableResult
+    func replaceRecipeEntry(id: UUID, with input: NewRecipeShoppingEntry) async throws(KodaError) -> ShoppingEntry
+
+    // MARK: - Coverage
+
+    /// Planning ranges the generated list covers.
+    func observeCoverages() -> AsyncStream<[ShoppingCoverage]>
+    func coverages() async throws(KodaError) -> [ShoppingCoverage]
+    /// Records that the list covers `from...through`; an identical range is not written twice.
+    func addCoverage(from: LocalDay, through: LocalDay) async throws(KodaError)
+
+    // MARK: - Review
+
+    func observeReviews() -> AsyncStream<[ShoppingReview]>
+    /// The signed-in member reviewed the list with this signature.
+    func markReviewed(signature: String, at date: Date) async throws(KodaError)
+    /// Products added as loose products in at least `minimumWeeks` different weeks since `since`, not on the list.
+    func recurringProducts(since: Date, minimumWeeks: Int, limit: Int) async throws(KodaError) -> [RecurringProduct]
 }

@@ -37,6 +37,7 @@ final class GenerateShoppingViewModel: MVIViewModel {
 
     @ObservationIgnored private let loadCandidates: any LoadShoppingCandidatesUseCase
     @ObservationIgnored private let addRecipeToShoppingList: any AddRecipeToShoppingListUseCase
+    @ObservationIgnored private let recordCoverage: any RecordShoppingCoverageUseCase
     @ObservationIgnored private let observeHousehold: any ObserveHouseholdUseCase
     @ObservationIgnored private let clock: @Sendable () -> Date
     /// Selections the user changed by hand, kept when the range reloads.
@@ -47,11 +48,13 @@ final class GenerateShoppingViewModel: MVIViewModel {
     init(
         loadCandidates: any LoadShoppingCandidatesUseCase,
         addRecipeToShoppingList: any AddRecipeToShoppingListUseCase,
+        recordCoverage: any RecordShoppingCoverageUseCase,
         observeHousehold: any ObserveHouseholdUseCase,
         clock: @escaping @Sendable () -> Date = { .now }
     ) {
         self.loadCandidates = loadCandidates
         self.addRecipeToShoppingList = addRecipeToShoppingList
+        self.recordCoverage = recordCoverage
         self.observeHousehold = observeHousehold
         self.clock = clock
         let cycle = ShoppingCycle(today: LocalDay.today(now: clock()), shoppingWeekday: 5)
@@ -152,6 +155,10 @@ final class GenerateShoppingViewModel: MVIViewModel {
             } catch {
                 toast = .error(error)
             }
+        }
+        if added > 0 {
+            // From now on the list follows the planning of these days by itself.
+            try? await recordCoverage.execute(from: from, through: through)
         }
         state = .completed(added: added)
     }

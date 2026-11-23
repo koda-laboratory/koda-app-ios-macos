@@ -4,8 +4,8 @@ import GRDB
 final class ShoppingRepositoryImpl: ShoppingRepository, Sendable {
     // MARK: - Properties
 
-    private let database: AppDatabase
-    private let writer: LocalMutationWriter
+    let database: AppDatabase
+    let writer: LocalMutationWriter
 
     // MARK: - Lifecycle
 
@@ -101,21 +101,11 @@ final class ShoppingRepositoryImpl: ShoppingRepository, Sendable {
 
             for item in input.items {
                 try writer.save(
-                    ShoppingEntryItemRecord(
-                        id: LocalMutationWriter.newID(),
-                        householdId: "",
-                        entryId: entry.id,
-                        productId: item.productID.lowercasedString,
+                    ShoppingEntryItemRecord.new(
+                        entryID: entry.id,
+                        productID: item.productID.lowercasedString,
                         quantity: item.quantity,
-                        unit: item.unit,
-                        checked: false,
-                        checkedAt: nil,
-                        createdAt: nil,
-                        updatedAt: nil,
-                        updatedBy: nil,
-                        deletedAt: nil,
-                        clientUpdatedAt: nil,
-                        serverSeq: nil
+                        unit: item.unit
                     ),
                     in: db
                 )
@@ -238,6 +228,11 @@ final class ShoppingRepositoryImpl: ShoppingRepository, Sendable {
             for id in ids {
                 try writer.delete(.shoppingEntries, id: id, in: db)
             }
+            // An emptied list no longer follows the planning: the next "Generar compra" starts a new coverage.
+            let coverageIDs = try String.fetchAll(db, sql: "SELECT id FROM shopping_coverages WHERE deleted_at IS NULL")
+            for id in coverageIDs {
+                try writer.delete(.shoppingCoverages, id: id, in: db)
+            }
             return ids.count
         }
     }
@@ -252,14 +247,14 @@ final class ShoppingRepositoryImpl: ShoppingRepository, Sendable {
             ?? 0
     }
 
-    private static func liveEntry(id: String, in db: Database) throws -> ShoppingEntryRecord {
+    static func liveEntry(id: String, in db: Database) throws -> ShoppingEntryRecord {
         guard let record = try ShoppingEntryRecord.live().filter(key: id).fetchOne(db) else {
             throw KodaError(type: .notFound, reason: "Shopping entry \(id) not found.")
         }
         return record
     }
 
-    private static func fetchEntry(id: String, in db: Database) throws -> ShoppingEntry {
+    static func fetchEntry(id: String, in db: Database) throws -> ShoppingEntry {
         guard let entry = try fetchEntries(in: db, onlyID: id).first else {
             throw KodaError(type: .internal, reason: "Shopping entry \(id) could not be read back.")
         }
@@ -277,7 +272,7 @@ final class ShoppingRepositoryImpl: ShoppingRepository, Sendable {
         """
     }
 
-    private static func fetchEntries(in db: Database, onlyID: String? = nil) throws -> [ShoppingEntry] {
+    static func fetchEntries(in db: Database, onlyID: String? = nil) throws -> [ShoppingEntry] {
         let filter = onlyID == nil ? "" : " AND s.id = ?"
         let arguments: StatementArguments = onlyID.map { [$0] } ?? []
         let entryRows = try Row.fetchAll(
@@ -427,6 +422,27 @@ extension ShoppingEntryRecord {
             source: ShoppingEntrySource.manual.rawValue,
             mealPlanEntryId: nil,
             position: position,
+            createdAt: nil,
+            updatedAt: nil,
+            updatedBy: nil,
+            deletedAt: nil,
+            clientUpdatedAt: nil,
+            serverSeq: nil
+        )
+    }
+}
+
+extension ShoppingEntryItemRecord {
+    static func new(entryID: String, productID: String, quantity: Double?, unit: String?) -> ShoppingEntryItemRecord {
+        ShoppingEntryItemRecord(
+            id: LocalMutationWriter.newID(),
+            householdId: "",
+            entryId: entryID,
+            productId: productID,
+            quantity: quantity,
+            unit: unit,
+            checked: false,
+            checkedAt: nil,
             createdAt: nil,
             updatedAt: nil,
             updatedBy: nil,

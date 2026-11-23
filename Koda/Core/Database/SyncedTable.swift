@@ -18,6 +18,10 @@ enum SyncedTable: String, CaseIterable, Sendable, Codable {
     case consumptions
     case shoppingEntries = "shopping_entries"
     case shoppingEntryItems = "shopping_entry_items"
+    /// The planning range a generated shopping list covers.
+    case shoppingCoverages = "shopping_coverages"
+    /// One row per member: when they reviewed the list and the signature of the list they saw.
+    case shoppingReviews = "shopping_reviews"
     /// Server-maintained from shopping status changes; the client only updates `resolved_at`.
     case frozenItems = "frozen_items"
 
@@ -78,7 +82,7 @@ enum SyncedTable: String, CaseIterable, Sendable, Codable {
         case .shoppingEntries:
             [(.shoppingEntryItems, "entry_id")]
         case .productStores, .productPhotos, .recipeIngredients, .recipeComponents, .recipePhotos, .recipeLinks,
-            .mealPlanEntries, .consumptions, .shoppingEntryItems, .frozenItems:
+            .mealPlanEntries, .consumptions, .shoppingEntryItems, .shoppingCoverages, .shoppingReviews, .frozenItems:
             []
         }
     }

@@ -8,9 +8,11 @@ protocol PlanMealUseCase: Sendable {
 
 final class PlanMealUseCaseImpl: PlanMealUseCase, Sendable {
     private let repository: any PlanningRepository
+    private let shoppingSync: (any ShoppingPlanSyncService)?
 
-    init(repository: any PlanningRepository) {
+    init(repository: any PlanningRepository, shoppingSync: (any ShoppingPlanSyncService)? = nil) {
         self.repository = repository
+        self.shoppingSync = shoppingSync
     }
 
     @discardableResult
@@ -24,6 +26,9 @@ final class PlanMealUseCaseImpl: PlanMealUseCase, Sendable {
         if let servings = normalized.servings, servings <= 0 {
             throw KodaError(type: .badRequest, reason: "Servings must be positive.")
         }
-        return try await repository.planMeal(normalized)
+        let entry = try await repository.planMeal(normalized)
+        // The meal is planned whatever happens to the list: a list that could not follow is not an error here.
+        try? await shoppingSync?.mealDidChange(entry)
+        return entry
     }
 }

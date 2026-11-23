@@ -12,6 +12,7 @@ extension AppDatabase {
         migrator.registerMigration("v3_recipe_images", migrate: SchemaV3.migrate)
         migrator.registerMigration("v4_product_images_recipe_links", migrate: SchemaV4.migrate)
         migrator.registerMigration("v5_product_favorites", migrate: SchemaV5.migrate)
+        migrator.registerMigration("v6_meal_assignees_shopping_reviews", migrate: SchemaV6.migrate)
         return migrator
     }
 }
@@ -359,5 +360,44 @@ private enum SchemaV5 {
         }
         // Pull the products again so favourites marked by an earlier version on the server are not missed (see V4).
         try db.execute(sql: "UPDATE sync_state SET cursor = 0 WHERE id = 1")
+    }
+}
+
+/// Meals per person, the range a generated shopping covers and its per-member review (backend migration
+/// `20261123130000_meal_assignees_and_shopping_reviews.sql`).
+private enum SchemaV6 {
+    static func migrate(_ db: Database) throws {
+        try db.alter(table: "meal_plan_entries") { table in
+            table.add(column: "assigned_to", .text)
+        }
+
+        try db.create(table: "shopping_coverages") { table in
+            table.primaryKey("id", .text)
+            table.column("household_id", .text).notNull()
+            table.column("from_date", .text).notNull()
+            table.column("to_date", .text).notNull()
+            syncColumns(table)
+        }
+
+        try db.create(table: "shopping_reviews") { table in
+            table.primaryKey("id", .text)
+            table.column("household_id", .text).notNull()
+            table.column("user_id", .text).notNull().indexed()
+            table.column("reviewed_at", .text).notNull()
+            table.column("list_signature", .text).notNull()
+            syncColumns(table)
+        }
+
+        // Rows another device already wrote while this version was not installed (see V4).
+        try db.execute(sql: "UPDATE sync_state SET cursor = 0 WHERE id = 1")
+    }
+
+    private static func syncColumns(_ table: TableDefinition) {
+        table.column("created_at", .text)
+        table.column("updated_at", .text)
+        table.column("updated_by", .text)
+        table.column("deleted_at", .text)
+        table.column("client_updated_at", .text)
+        table.column("server_seq", .integer)
     }
 }

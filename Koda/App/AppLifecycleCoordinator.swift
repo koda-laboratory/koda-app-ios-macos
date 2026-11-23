@@ -169,6 +169,12 @@ final class AppLifecycleCoordinator {
         router.open(route)
     }
 
+    /// A tapped notification that belongs to a section ("Olga ha revisado la lista de la compra").
+    func open(tab: AppTab) {
+        guard case .signedIn = sessionState else { return }
+        router.selectedTab = tab
+    }
+
     // MARK: - Push and background
 
     func didRegisterForRemoteNotifications(deviceToken: Data) async {

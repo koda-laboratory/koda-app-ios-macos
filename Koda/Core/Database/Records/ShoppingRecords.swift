@@ -72,3 +72,37 @@ struct ShoppingEntryItemRecord: SyncedRecord, Equatable {
         }
     }
 }
+
+/// The planning range a generated shopping list covers.
+struct ShoppingCoverageRecord: SyncedRecord, Equatable {
+    static let syncedTable = SyncedTable.shoppingCoverages
+
+    var id: String
+    var householdId: String
+    var fromDate: String
+    var toDate: String
+    var createdAt: String?
+    var updatedAt: String?
+    var updatedBy: String?
+    var deletedAt: String?
+    var clientUpdatedAt: String?
+    var serverSeq: Int64?
+}
+
+/// A member's review of the shopping list. The id derives from the household and the user, so every device of
+/// a member writes the same row.
+struct ShoppingReviewRecord: SyncedRecord, Equatable {
+    static let syncedTable = SyncedTable.shoppingReviews
+
+    var id: String
+    var householdId: String
+    var userId: String
+    var reviewedAt: String
+    var listSignature: String
+    var createdAt: String?
+    var updatedAt: String?
+    var updatedBy: String?
+    var deletedAt: String?
+    var clientUpdatedAt: String?
+    var serverSeq: Int64?
+}

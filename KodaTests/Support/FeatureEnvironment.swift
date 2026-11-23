@@ -59,7 +59,22 @@ struct FeatureEnvironment {
     var deleteProductPhoto: any DeleteProductPhotoUseCase { DeleteProductPhotoUseCaseImpl(repository: productPhotos) }
     var observeProductDetail: any ObserveProductDetailUseCase { ObserveProductDetailUseCaseImpl(repository: products) }
     var addLink: any AddRecipeLinkUseCase { AddRecipeLinkUseCaseImpl(repository: links) }
-    var planMeal: any PlanMealUseCase { PlanMealUseCaseImpl(repository: planning) }
+    /// Keeps a generated shopping list in step with the planning, as in the app.
+    var shoppingSync: any ShoppingPlanSyncService {
+        ShoppingPlanSyncServiceImpl(
+            shoppingRepository: shopping,
+            recipeRepository: recipes,
+            expansionService: expansion
+        )
+    }
+    var planMeal: any PlanMealUseCase { PlanMealUseCaseImpl(repository: planning, shoppingSync: shoppingSync) }
+    var updatePlannedMeal: any UpdatePlannedMealUseCase {
+        UpdatePlannedMealUseCaseImpl(repository: planning, shoppingSync: shoppingSync)
+    }
+    var removePlannedMeal: any RemovePlannedMealUseCase {
+        RemovePlannedMealUseCaseImpl(repository: planning, shoppingSync: shoppingSync)
+    }
+    var recordCoverage: any RecordShoppingCoverageUseCase { RecordShoppingCoverageUseCaseImpl(repository: shopping) }
     var addRecipeToShopping: any AddRecipeToShoppingListUseCase {
         AddRecipeToShoppingListUseCaseImpl(
             recipeRepository: recipes,

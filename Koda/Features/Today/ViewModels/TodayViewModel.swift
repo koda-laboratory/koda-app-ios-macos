@@ -96,11 +96,14 @@ final class TodayViewModel: MVIViewModel {
         frozenItems.filter { $0.isDue(now: now) }
     }
 
-    /// The forgotten recipe to suggest, unless it is already planned today.
+    /// The forgotten recipe to suggest: a different one each day among the most forgotten, never one already
+    /// planned today.
     var suggestion: RecipeCatalogItem? {
-        let planned = Set(meals.compactMap(\.recipeID))
-        return RecipeSuggestions.forgotten(Array(catalog.values), today: today, limit: 20)
-            .first { !planned.contains($0.recipe.id) }
+        RecipeSuggestions.suggestionOfTheDay(
+            Array(catalog.values),
+            today: today,
+            excluding: Set(meals.compactMap(\.recipeID))
+        )
     }
 
     func recipe(for entry: MealPlanEntry) -> RecipeCatalogItem? {

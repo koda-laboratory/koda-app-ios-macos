@@ -54,6 +54,21 @@ enum PlanningPreviewFactory {
         )
     }
 
+    /// Two recipes for the same lunch and the same dinner, each for one person.
+    static var sharedDayPlan: DayPlan {
+        let day = PresentationPreviewFactory.today.adding(days: 1)
+        var meals = [
+            entry(4, day: day, slot: .lunch, name: "Salmón al horno"),
+            entry(5, day: day, slot: .lunch, name: "Ensalada de garbanzos"),
+            entry(6, day: day, slot: .dinner, name: "Tortilla de patatas"),
+            entry(7, day: day, slot: .dinner, name: "Crema de calabaza"),
+        ]
+        for index in meals.indices {
+            meals[index].assignedTo = PreviewDatabase.uuid(900 + index % 2)
+        }
+        return DayPlan(day: day, meals: meals)
+    }
+
     static var week: WeekPlan {
         let names = ["Pasta con pesto", "Anvorgesitas", "Curry de garbanzos", "Ramen", "Paella", "Sopa", "Burrito"]
         let entries = PresentationPreviewFactory.week.enumerated().flatMap { index, day in

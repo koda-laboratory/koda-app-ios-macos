@@ -1,7 +1,8 @@
 import Foundation
 import UserNotifications
 
-/// Visible notifications of Koda v1: the defrost reminder (`koda.kind = "defrost"`, category `DEFROST`).
+/// Visible notifications of Koda: the defrost reminder (`koda.kind = "defrost"`, category `DEFROST`) and "the
+/// shopping list was reviewed" (`koda.kind = "shopping_review"`).
 enum KodaNotification {
     static let defrostCategory = "DEFROST"
     static let viewRecipeAction = "VIEW_RECIPE"
@@ -30,5 +31,14 @@ enum KodaNotification {
             return nil
         }
         return .recipe(id: recipeID)
+    }
+
+    /// The section a tapped notification opens when it has no screen of its own: a reviewed shopping list opens
+    /// the list.
+    static func tab(for userInfo: [AnyHashable: Any]) -> AppTab? {
+        guard let koda = userInfo["koda"] as? [String: Any], koda["kind"] as? String == "shopping_review" else {
+            return nil
+        }
+        return .shopping
     }
 }

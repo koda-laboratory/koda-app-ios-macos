@@ -56,7 +56,7 @@
             Task { await coordinator.handleSilentPush() }
         }
 
-        // MARK: - Visible notifications (defrost reminder)
+        // MARK: - Visible notifications (defrost reminder, shopping review)
 
         nonisolated func userNotificationCenter(
             _ center: UNUserNotificationCenter,
@@ -69,10 +69,12 @@
             _ center: UNUserNotificationCenter,
             didReceive response: UNNotificationResponse
         ) async {
-            guard let route = KodaNotification.route(for: response.notification.request.content.userInfo) else {
-                return
+            let userInfo = response.notification.request.content.userInfo
+            if let route = KodaNotification.route(for: userInfo) {
+                await MainActor.run { coordinator?.open(route) }
+            } else if let tab = KodaNotification.tab(for: userInfo) {
+                await MainActor.run { coordinator?.open(tab: tab) }
             }
-            await MainActor.run { coordinator?.open(route) }
         }
     }
 #endif

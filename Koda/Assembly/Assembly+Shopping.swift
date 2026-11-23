@@ -11,6 +11,15 @@ extension Assembly {
             }
             .inObjectScope(.container)
 
+            container.register(ShoppingPlanSyncService.self) { resolver in
+                ShoppingPlanSyncServiceImpl(
+                    shoppingRepository: resolver.required(ShoppingRepository.self),
+                    recipeRepository: resolver.required(RecipeRepository.self),
+                    expansionService: resolver.required(RecipeExpansionService.self)
+                )
+            }
+            .inObjectScope(.container)
+
             container.register(ObserveShoppingListUseCase.self) { resolver in
                 ObserveShoppingListUseCaseImpl(repository: resolver.required(ShoppingRepository.self))
             }
@@ -46,6 +55,21 @@ extension Assembly {
             }
             container.register(ResolveFrozenItemUseCase.self) { resolver in
                 ResolveFrozenItemUseCaseImpl(repository: resolver.required(ShoppingRepository.self))
+            }
+            container.register(ObserveShoppingCoveragesUseCase.self) { resolver in
+                ObserveShoppingCoveragesUseCaseImpl(repository: resolver.required(ShoppingRepository.self))
+            }
+            container.register(RecordShoppingCoverageUseCase.self) { resolver in
+                RecordShoppingCoverageUseCaseImpl(repository: resolver.required(ShoppingRepository.self))
+            }
+            container.register(ObserveShoppingReviewsUseCase.self) { resolver in
+                ObserveShoppingReviewsUseCaseImpl(repository: resolver.required(ShoppingRepository.self))
+            }
+            container.register(MarkShoppingListReviewedUseCase.self) { resolver in
+                MarkShoppingListReviewedUseCaseImpl(repository: resolver.required(ShoppingRepository.self))
+            }
+            container.register(LoadRecurringProductsUseCase.self) { resolver in
+                LoadRecurringProductsUseCaseImpl(repository: resolver.required(ShoppingRepository.self))
             }
             container.register(LoadShoppingCandidatesUseCase.self) { resolver in
                 LoadShoppingCandidatesUseCaseImpl(
@@ -84,6 +108,10 @@ extension Assembly {
                 removeEntry: container.required(RemoveShoppingEntryUseCase.self),
                 clearHave: container.required(ClearCheckedShoppingEntriesUseCase.self),
                 clearList: container.required(ClearShoppingListUseCase.self),
+                observeCoverages: container.required(ObserveShoppingCoveragesUseCase.self),
+                observeReviews: container.required(ObserveShoppingReviewsUseCase.self),
+                markReviewed: container.required(MarkShoppingListReviewedUseCase.self),
+                loadRecurringProducts: container.required(LoadRecurringProductsUseCase.self),
                 getNotificationAuthorization: container.required(GetNotificationAuthorizationUseCase.self),
                 requestNotificationAuthorization: container.required(RequestNotificationAuthorizationUseCase.self)
             )
@@ -94,6 +122,7 @@ extension Assembly {
         GenerateShoppingViewModel(
             loadCandidates: container.required(LoadShoppingCandidatesUseCase.self),
             addRecipeToShoppingList: container.required(AddRecipeToShoppingListUseCase.self),
+            recordCoverage: container.required(RecordShoppingCoverageUseCase.self),
             observeHousehold: container.required(ObserveHouseholdUseCase.self)
         )
     }

@@ -1042,6 +1042,23 @@
         }
       }
     },
+    "generate.toast.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shopping list generated. It will follow your plan from now on."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Compra generada. La lista se actualizará sola si cambias el planning."
+          }
+        }
+      }
+    },
     "generate.will-add %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -2171,6 +2188,40 @@
         }
       }
     },
+    "picker.added": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Añadido"
+          }
+        }
+      }
+    },
+    "picker.create %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create “%@”"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Crear «%@»"
+          }
+        }
+      }
+    },
     "plan-meal.custom-time": {
       "extractionState": "manual",
       "localizations": {
@@ -2201,6 +2252,57 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Día"
+          }
+        }
+      }
+    },
+    "plan-meal.for": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Para"
+          }
+        }
+      }
+    },
+    "plan-meal.for.everyone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Todos"
+          }
+        }
+      }
+    },
+    "plan-meal.for.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When a meal is for one person, only that person gets its defrost reminders."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Si la comida es de una sola persona, los avisos de descongelar le llegan solo a ella."
           }
         }
       }
@@ -2269,6 +2371,40 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Elige una receta."
+          }
+        }
+      }
+    },
+    "plan-meal.recipes.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can pick several recipes for the same meal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Puedes elegir varias recetas para la misma comida."
+          }
+        }
+      }
+    },
+    "plan-meal.recipes.selected %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Elegidas: %@"
           }
         }
       }
@@ -2770,6 +2906,23 @@
         }
       }
     },
+    "planning.meal.add-another": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add another recipe"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Añadir otra receta"
+          }
+        }
+      }
+    },
     "planning.meal.change": {
       "extractionState": "manual",
       "localizations": {
@@ -2800,6 +2953,23 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "%@ · hecha"
+          }
+        }
+      }
+    },
+    "planning.meal.for %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Para %@"
           }
         }
       }
@@ -2851,6 +3021,23 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "%@"
+          }
+        }
+      }
+    },
+    "planning.meal.view-recipe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View recipe"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ver receta"
           }
         }
       }
@@ -6205,6 +6392,40 @@
         }
       }
     },
+    "shopping.coverage.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to date with the plan: changing those meals updates the list"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Al día con el planning: si cambias esas comidas, la lista se actualiza sola"
+          }
+        }
+      }
+    },
+    "shopping.coverage.title %@ %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "List generated · %1$@ – %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Lista generada · %1$@ – %2$@"
+          }
+        }
+      }
+    },
     "shopping.cycle.subtitle %@ %@": {
       "extractionState": "manual",
       "localizations": {
@@ -6667,6 +6888,227 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Quitar de la lista"
+          }
+        }
+      }
+    },
+    "shopping.review.all-done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviewed by everyone"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Revisada por todos"
+          }
+        }
+      }
+    },
+    "shopping.review.changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The list changed after it was reviewed: there are changes to review."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "La lista ha cambiado después de revisarla: hay cambios pendientes de revisar."
+          }
+        }
+      }
+    },
+    "shopping.review.eyebrow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Revisión"
+          }
+        }
+      }
+    },
+    "shopping.review.mark": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark as reviewed"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Marcar como revisada"
+          }
+        }
+      }
+    },
+    "shopping.review.mark-again": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark the changes as reviewed"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Marcar los cambios como revisados"
+          }
+        }
+      }
+    },
+    "shopping.review.member.unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Member"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Miembro"
+          }
+        }
+      }
+    },
+    "shopping.review.member.you %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (you)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ (tú)"
+          }
+        }
+      }
+    },
+    "shopping.review.status.outdated %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviewed %@ · changed since"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Revisada %@ · ha cambiado"
+          }
+        }
+      }
+    },
+    "shopping.review.status.pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not reviewed yet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sin revisar"
+          }
+        }
+      }
+    },
+    "shopping.review.status.reviewed %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviewed · %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Revisada · %@"
+          }
+        }
+      }
+    },
+    "shopping.review.suggestions.add %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add %@ to the list"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Añadir %@ a la lista"
+          }
+        }
+      }
+    },
+    "shopping.review.suggestions.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forgetting something? You usually buy:"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "¿Se os olvida algo? Soléis comprar:"
+          }
+        }
+      }
+    },
+    "shopping.review.toast.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "List marked as reviewed"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Lista marcada como revisada"
           }
         }
       }

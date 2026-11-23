@@ -122,12 +122,13 @@ struct ShoppingRecipeEntryCard: View {
 struct ShoppingCycleCard: View {
     let title: String
     let subtitle: String
+    var systemImage = "calendar"
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: KodaSpacing.s) {
-                Image(systemName: "calendar")
+                Image(systemName: systemImage)
                     .foregroundStyle(KodaColor.taupe)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
@@ -137,6 +138,7 @@ struct ShoppingCycleCard: View {
                     Text(verbatim: subtitle)
                         .font(KodaTypography.caption)
                         .foregroundStyle(KodaColor.taupe)
+                        .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
                 Text("tab.planning")

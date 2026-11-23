@@ -148,6 +148,7 @@ extension Assembly {
                 observeProducts: container.required(ObserveProductsUseCase.self),
                 observeCatalog: container.required(ObserveRecipeCatalogUseCase.self),
                 saveRecipe: container.required(SaveRecipeWithContentsUseCase.self),
+                saveProduct: container.required(SaveProductUseCase.self),
                 deleteRecipe: container.required(DeleteRecipeUseCase.self)
             )
         )

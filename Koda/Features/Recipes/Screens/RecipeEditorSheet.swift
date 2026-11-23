@@ -148,15 +148,20 @@ struct RecipeEditorSheet: View {
             .sheet(item: $picker) { picker in
                 switch picker {
                 case .product:
+                    // Stays open to add several ingredients in a row, and creates the ones that do not exist yet.
                     SearchPickerSheet(
                         titleKey: "recipe-editor.pick-product",
                         emptyTitleKey: "products.empty.title",
-                        items: viewModel.products.map { ($0.id, $0.name) }
-                    ) { id in
-                        if let product = viewModel.products.first(where: { $0.id == id }) {
-                            Task { await viewModel.send(.addIngredient(product)) }
+                        items: viewModel.products.map { ($0.id, $0.name) },
+                        pickedIDs: viewModel.ingredientProductIDs,
+                        keepsOpen: true,
+                        onCreate: { name in Task { await viewModel.send(.createIngredient(name: name)) } },
+                        onPick: { id in
+                            if let product = viewModel.products.first(where: { $0.id == id }) {
+                                Task { await viewModel.send(.addIngredient(product)) }
+                            }
                         }
-                    }
+                    )
                 case .recipe:
                     SearchPickerSheet(
                         titleKey: "recipe-editor.pick-recipe",
@@ -209,12 +214,19 @@ private struct ChipGrid<Item: Hashable>: View {
     }
 }
 
-/// A searchable list that returns one id (products for ingredients, recipes to include).
+/// A searchable list of products or recipes to pick from.
+///
+/// By default it returns one id and closes. With `keepsOpen` it stays open after each pick (already picked items
+/// show a checkmark) until "Hecho", so several can be added in a row; with `onCreate` it offers to create what was
+/// searched and does not exist ("Crear «vino tinto»").
 struct SearchPickerSheet: View {
     let titleKey: LocalizedStringKey
     /// Shown when there is nothing to pick from at all.
     let emptyTitleKey: LocalizedStringKey
     let items: [(UUID, String)]
+    var pickedIDs: Set<UUID> = []
+    var keepsOpen = false
+    var onCreate: ((String) -> Void)?
     let onPick: (UUID) -> Void
     @State private var query = ""
     @Environment(\.dismiss) private var dismiss
@@ -222,18 +234,41 @@ struct SearchPickerSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(filtered, id: \.0) { item in
-                    Button(item.1) {
-                        onPick(item.0)
-                        dismiss()
+                if let onCreate, let name = creatableName {
+                    Button {
+                        onCreate(name)
+                        finishPick()
+                    } label: {
+                        Label("picker.create \(name)", systemImage: "plus.circle.fill")
+                            .foregroundStyle(KodaColor.brandText)
                     }
-                    .foregroundStyle(KodaColor.textPrimary)
+                    .accessibilityIdentifier("picker-create")
+                }
+                ForEach(filtered, id: \.0) { item in
+                    Button {
+                        onPick(item.0)
+                        finishPick()
+                    } label: {
+                        HStack {
+                            Text(verbatim: item.1)
+                                .foregroundStyle(KodaColor.textPrimary)
+                            Spacer(minLength: KodaSpacing.xs)
+                            if pickedIDs.contains(item.0) {
+                                Image(systemName: "checkmark")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(KodaColor.brandText)
+                                    .accessibilityLabel(Text("picker.added"))
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             .overlay {
-                if items.isEmpty {
+                if items.isEmpty, creatableName == nil {
                     ContentUnavailableView(emptyTitleKey, systemImage: "tray")
-                } else if filtered.isEmpty {
+                } else if filtered.isEmpty, creatableName == nil || onCreate == nil {
                     ContentUnavailableView.search(text: query)
                 }
             }
@@ -241,17 +276,45 @@ struct SearchPickerSheet: View {
             .navigationTitle(Text(titleKey))
             .platformInlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("common.cancel") { dismiss() }
+                if keepsOpen {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("common.done") { dismiss() }
+                            .accessibilityIdentifier("picker-done")
+                    }
+                } else {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("common.cancel") { dismiss() }
+                    }
                 }
             }
         }
+        .dismissKeyboard()
         .platformSheetSize(width: 420, height: 560)
     }
 
+    private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     private var filtered: [(UUID, String)] {
-        let trimmed = query.trimmingCharacters(in: .whitespaces)
-        return trimmed.isEmpty ? items : items.filter { $0.1.localizedStandardContains(trimmed) }
+        trimmedQuery.isEmpty ? items : items.filter { $0.1.localizedStandardContains(trimmedQuery) }
+    }
+
+    /// What was typed, when nothing in the list is called exactly that.
+    private var creatableName: String? {
+        guard !trimmedQuery.isEmpty,
+            !items.contains(where: { $0.1.caseInsensitiveCompare(trimmedQuery) == .orderedSame })
+        else {
+            return nil
+        }
+        return trimmedQuery
+    }
+
+    /// After a pick: close, or clear the search to look for the next one.
+    private func finishPick() {
+        if keepsOpen {
+            query = ""
+        } else {
+            dismiss()
+        }
     }
 }
 
@@ -272,6 +335,19 @@ struct SearchPickerSheet: View {
         RecipeEditorSheet(viewModel: RecipesPreviewFactory.makeRecipeEditorViewModel())
             .kodaPreview()
             .preferredColorScheme(.dark)
+    }
+
+    #Preview("Picker · keeps open and creates") {
+        SearchPickerSheet(
+            titleKey: "recipe-editor.pick-product",
+            emptyTitleKey: "products.empty.title",
+            items: [(PreviewDatabase.uuid(1), "Arroz"), (PreviewDatabase.uuid(2), "Vino blanco")],
+            pickedIDs: [PreviewDatabase.uuid(1)],
+            keepsOpen: true,
+            onCreate: { _ in },
+            onPick: { _ in }
+        )
+        .kodaPreview()
     }
 
     #Preview("Recipe editor · Mac", traits: .fixedLayout(width: 600, height: 760)) {

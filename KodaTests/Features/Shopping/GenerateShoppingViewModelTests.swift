@@ -11,6 +11,7 @@ struct GenerateShoppingViewModelTests {
         GenerateShoppingViewModel(
             loadCandidates: environment.loadCandidates,
             addRecipeToShoppingList: environment.addRecipeToShopping,
+            recordCoverage: environment.recordCoverage,
             observeHousehold: environment.observeHousehold,
             clock: { TestClock.now }
         )

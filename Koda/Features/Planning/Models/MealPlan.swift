@@ -19,6 +19,8 @@ struct MealPlanEntry: Sendable, Equatable, Identifiable {
     var scheduledTime: LocalTime?
     /// Set by "No lo comimos": the meal does not count and is not auto-logged again.
     var skippedAt: Date?
+    /// The member this meal is for; `nil` = everybody at home.
+    var assignedTo: UUID?
 
     var title: String { recipeName ?? freeText ?? "" }
     var isConsumed: Bool { consumptionID != nil }
@@ -92,6 +94,7 @@ struct NewMealPlanEntry: Sendable, Equatable {
     var servings: Double?
     var note: String?
     var scheduledTime: LocalTime?
+    var assignedTo: UUID?
 }
 
 /// Changes to an existing planned meal (move, swap the recipe, change the time).
@@ -102,6 +105,7 @@ struct MealPlanEntryUpdate: Sendable, Equatable {
     var freeText: String?
     var servings: Double?
     var scheduledTime: LocalTime?
+    var assignedTo: UUID?
 }
 
 /// Who logged a consumption (`consumptions.source`).

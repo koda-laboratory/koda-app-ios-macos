@@ -41,6 +41,16 @@ struct ShoppingViewModelTests {
                 removeEntry: RemoveShoppingEntryUseCaseImpl(repository: environment.shopping),
                 clearHave: ClearCheckedShoppingEntriesUseCaseImpl(repository: environment.shopping),
                 clearList: ClearShoppingListUseCaseImpl(repository: environment.shopping),
+                observeCoverages: ObserveShoppingCoveragesUseCaseImpl(repository: environment.shopping),
+                observeReviews: ObserveShoppingReviewsUseCaseImpl(repository: environment.shopping),
+                markReviewed: MarkShoppingListReviewedUseCaseImpl(
+                    repository: environment.shopping,
+                    clock: { TestClock.now }
+                ),
+                loadRecurringProducts: LoadRecurringProductsUseCaseImpl(
+                    repository: environment.shopping,
+                    clock: { TestClock.now }
+                ),
                 getNotificationAuthorization: GetNotificationAuthorizationUseCaseImpl(repository: notifications),
                 requestNotificationAuthorization: RequestNotificationAuthorizationUseCaseImpl(repository: notifications)
             ),

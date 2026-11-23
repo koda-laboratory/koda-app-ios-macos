@@ -44,6 +44,24 @@ struct PlanMealSheet: View {
                     }
                 } header: {
                     Text("plan-meal.what")
+                } footer: {
+                    if viewModel.form.kind == .recipe, !viewModel.isEditing {
+                        Text("plan-meal.recipes.footer")
+                    }
+                }
+
+                if viewModel.members.count > 1 {
+                    Section {
+                        Picker("plan-meal.for", selection: $viewModel.form.assignedTo) {
+                            Text("plan-meal.for.everyone").tag(UUID?.none)
+                            ForEach(viewModel.members) { member in
+                                Text(verbatim: member.shortLabel).tag(UUID?.some(member.userID))
+                            }
+                        }
+                        .accessibilityIdentifier("plan-meal-for")
+                    } footer: {
+                        Text("plan-meal.for.footer")
+                    }
                 }
 
                 Section {
@@ -115,6 +133,11 @@ private struct PlanMealRecipePicker: View {
         if viewModel.showsRecipeError {
             Text("plan-meal.recipe.missing").font(KodaTypography.caption).foregroundStyle(KodaColor.error)
         }
+        if viewModel.selectedRecipes.count > 1 {
+            Text("plan-meal.recipes.selected \(viewModel.selectedRecipes.map(\.name).formatted(.list(type: .and)))")
+                .font(KodaTypography.caption.weight(.semibold))
+                .foregroundStyle(KodaColor.brandText)
+        }
         if viewModel.filteredRecipes.isEmpty {
             Text(viewModel.searchText.isEmpty ? "recipes.empty.title" : "recipes.no-results.title")
                 .font(KodaTypography.callout)
@@ -135,16 +158,16 @@ private struct PlanMealRecipePicker: View {
                         }
                     }
                     Spacer()
-                    if viewModel.form.recipeID == item.id {
+                    if viewModel.form.recipeIDs.contains(item.id) {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(KodaColor.brandText)
-                            .symbolEffect(.bounce, value: viewModel.form.recipeID)
+                            .symbolEffect(.bounce, value: viewModel.form.recipeIDs)
                     }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityAddTraits(viewModel.form.recipeID == item.id ? .isSelected : [])
+            .accessibilityAddTraits(viewModel.form.recipeIDs.contains(item.id) ? .isSelected : [])
         }
     }
 }

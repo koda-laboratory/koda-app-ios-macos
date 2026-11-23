@@ -1,6 +1,7 @@
 import Foundation
 
-/// The plan-meal sheet: when, which slot, a recipe or a free text, an optional own time and servings.
+/// The plan-meal sheet: when, which slot, one or several recipes or a free text, who it is for, an optional own
+/// time and servings.
 struct PlanMealFormState: FormState {
     enum Kind: String, Sendable, CaseIterable {
         case recipe
@@ -10,7 +11,10 @@ struct PlanMealFormState: FormState {
     var day: LocalDay
     var slot: MealSlot
     var kind: Kind = .recipe
-    var recipeID: UUID?
+    /// The chosen recipes, in the order they were picked. A new meal can take several; an edited one has one.
+    var recipeIDs: [UUID] = []
+    /// The member the meal is for; `nil` = everybody at home.
+    var assignedTo: UUID?
     var freeText = ""
     var usesCustomTime = false
     var time = SlotTimes.default.dinner
@@ -20,7 +24,7 @@ struct PlanMealFormState: FormState {
 
     var isValid: Bool {
         switch kind {
-        case .recipe: recipeID != nil
+        case .recipe: !recipeIDs.isEmpty
         case .text: !trimmedText.isEmpty
         }
     }

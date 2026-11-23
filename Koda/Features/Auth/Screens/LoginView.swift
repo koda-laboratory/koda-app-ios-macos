@@ -62,14 +62,17 @@ struct LoginView: View {
                     .frame(maxWidth: KodaSize.loginArcsWidth)
                     .frame(maxWidth: .infinity)
 
-                VStack(alignment: .leading, spacing: KodaSpacing.xs - 2) {
-                    Text("login.title")
-                        .font(KodaTypography.hero)
-                        .foregroundStyle(KodaColor.textPrimary)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(availableBiometricUnlock == nil ? "login.subtitle" : "unlock.subtitle")
-                        .font(KodaTypography.body)
-                        .foregroundStyle(KodaColor.textSecondary)
+                HStack(alignment: .center, spacing: KodaSpacing.m) {
+                    KodaBearBadge()
+                    VStack(alignment: .leading, spacing: KodaSpacing.xs - 2) {
+                        Text("login.title")
+                            .font(KodaTypography.hero)
+                            .foregroundStyle(KodaColor.textPrimary)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(availableBiometricUnlock == nil ? "login.subtitle" : "unlock.subtitle")
+                            .font(KodaTypography.body)
+                            .foregroundStyle(KodaColor.textSecondary)
+                    }
                 }
 
                 if let biometric = availableBiometricUnlock {
@@ -120,6 +123,22 @@ struct LoginView: View {
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .keyboardMargin()
+    }
+}
+
+/// Koda's bear, the face of the app, beside the title.
+private struct KodaBearBadge: View {
+    var body: some View {
+        Image("KodaBear")
+            .resizable()
+            .scaledToFit()
+            .frame(width: KodaSize.loginBear, height: KodaSize.loginBear)
+            .clipShape(RoundedRectangle(cornerRadius: KodaRadius.medium, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: KodaRadius.medium, style: .continuous)
+                    .strokeBorder(KodaColor.separator)
+            }
+            .accessibilityHidden(true)
     }
 }
 

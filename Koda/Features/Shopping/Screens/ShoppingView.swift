@@ -41,8 +41,21 @@ struct ShoppingView: View {
                             }
                     }
                 }
-                ShoppingCycleCard(title: cycleTitle, subtitle: cycleSubtitle) {
+                ShoppingCycleCard(
+                    title: cycleTitle,
+                    subtitle: cycleSubtitle,
+                    systemImage: viewModel.coveredDays == nil ? "calendar" : "arrow.triangle.2.circlepath"
+                ) {
                     router.selectedTab = .planning
+                }
+
+                if let board = viewModel.reviewBoard {
+                    ShoppingReviewCard(
+                        board: board,
+                        suggestions: viewModel.recurringProducts,
+                        onReview: { Task { await viewModel.send(.markReviewed) } },
+                        onAddSuggestion: { product in Task { await viewModel.send(.addRecurringProduct(product)) } }
+                    )
                 }
 
                 Section {
@@ -186,14 +199,22 @@ struct ShoppingView: View {
 
     private var slotTimes: SlotTimes { viewModel.household?.household.settings.slotTimes ?? .default }
 
+    /// Once the shopping was generated, the card says which days it covers and that it follows the planning.
     private var cycleTitle: String {
-        String(
+        if let covered = viewModel.coveredDays {
+            return String(
+                localized:
+                    "shopping.coverage.title \(KodaFormat.shortDay(covered.lowerBound, locale: locale)) \(KodaFormat.shortDay(covered.upperBound, locale: locale))"
+            )
+        }
+        return String(
             localized: "shopping.cycle.title \(KodaFormat.weekdayAndDay(viewModel.cycle.shoppingDay, locale: locale))"
         )
     }
 
     private var cycleSubtitle: String {
-        String(
+        if viewModel.coveredDays != nil { return String(localized: "shopping.coverage.subtitle") }
+        return String(
             localized:
                 "shopping.cycle.subtitle \(KodaFormat.shortDay(viewModel.cycle.from, locale: locale)) \(KodaFormat.shortDay(viewModel.cycle.through, locale: locale))"
         )

@@ -8,9 +8,12 @@ struct WeekGrid: View {
     let today: LocalDay
     let nextEntryID: UUID?
     let isEaten: (MealPlanEntry) -> Bool
+    /// "Olga" when the meal is for one person; `nil` when it is for everybody.
+    var assignee: (MealPlanEntry) -> String? = { _ in nil }
     let onAdd: (LocalDay, MealSlot) -> Void
     let onEdit: (MealPlanEntry) -> Void
     let onRemove: (MealPlanEntry) -> Void
+    var onViewRecipe: (UUID) -> Void = { _ in }
     let onMove: (UUID, LocalDay, MealSlot) -> Void
 
     var body: some View {
@@ -32,9 +35,11 @@ struct WeekGrid: View {
                             isPast: day.day < today,
                             nextEntryID: nextEntryID,
                             isEaten: isEaten,
+                            assignee: assignee,
                             onAdd: { onAdd(day.day, slot) },
                             onEdit: onEdit,
-                            onRemove: onRemove
+                            onRemove: onRemove,
+                            onViewRecipe: onViewRecipe
                         )
                         .dropDestination(for: String.self) { items, _ in
                             guard let id = items.first.flatMap(UUID.init(uuidString:)) else { return false }
@@ -80,9 +85,11 @@ private struct WeekGridCell: View {
     let isPast: Bool
     let nextEntryID: UUID?
     let isEaten: (MealPlanEntry) -> Bool
+    let assignee: (MealPlanEntry) -> String?
     let onAdd: () -> Void
     let onEdit: (MealPlanEntry) -> Void
     let onRemove: (MealPlanEntry) -> Void
+    let onViewRecipe: (UUID) -> Void
     @State private var isHovering = false
 
     var body: some View {
@@ -112,9 +119,26 @@ private struct WeekGridCell: View {
                         isEaten: isEaten(entry),
                         isNext: entry.id == nextEntryID,
                         isPast: isPast,
+                        assignee: assignee(entry),
                         onEdit: { onEdit(entry) },
-                        onRemove: { onRemove(entry) }
+                        onRemove: { onRemove(entry) },
+                        onAddAnother: onAdd,
+                        onViewRecipe: entry.recipeID.map { id in { onViewRecipe(id) } }
                     )
+                }
+                if !isPast {
+                    // A meal can hold several recipes: the cell offers one more on hover.
+                    Button(action: onAdd) {
+                        Image(systemName: "plus")
+                            .font(KodaTypography.caption.weight(.bold))
+                            .foregroundStyle(KodaColor.brandText)
+                            .frame(maxWidth: .infinity, minHeight: KodaSpacing.l)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .opacity(isHovering ? 1 : 0)
+                    .help(Text("planning.meal.add-another"))
+                    .accessibilityLabel(Text("planning.meal.add-another"))
                 }
             }
         }
@@ -128,8 +152,11 @@ private struct WeekGridMeal: View {
     let isEaten: Bool
     let isNext: Bool
     let isPast: Bool
+    var assignee: String?
     let onEdit: () -> Void
     let onRemove: () -> Void
+    var onAddAnother: (() -> Void)?
+    var onViewRecipe: (() -> Void)?
 
     var body: some View {
         Button(action: onEdit) {
@@ -141,6 +168,11 @@ private struct WeekGridMeal: View {
                     .font(KodaTypography.subheadline.weight(.bold))
                     .foregroundStyle(foreground)
                     .multilineTextAlignment(.leading)
+                if let assignee {
+                    Text("planning.meal.for \(assignee)")
+                        .font(KodaTypography.caption.weight(.semibold))
+                        .foregroundStyle(isUpcomingRecipe || isNext ? KodaColor.taupeLight : KodaColor.brandText)
+                }
                 if isEaten {
                     // A past meal reads as done through this label instead of a dimmed strikethrough,
                     // which was illegible on the dark surface.
@@ -173,7 +205,13 @@ private struct WeekGridMeal: View {
         .buttonStyle(.plain)
         .draggable(entry.id.uuidString)
         .contextMenu {
+            if let onViewRecipe {
+                Button("planning.meal.view-recipe", systemImage: "book", action: onViewRecipe)
+            }
             Button("planning.meal.change", systemImage: "pencil", action: onEdit)
+            if let onAddAnother {
+                Button("planning.meal.add-another", systemImage: "plus", action: onAddAnother)
+            }
             Button("planning.meal.remove", systemImage: "trash", role: .destructive, action: onRemove)
         }
         .accessibilityAction(named: Text("planning.meal.remove"), onRemove)
