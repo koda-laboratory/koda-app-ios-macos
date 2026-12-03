@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   testflight:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 120
     env:
       APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
@@ -43,6 +43,9 @@ jobs:
           echo "Using $XCODE"
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
+          # App Store Connect requires the iOS 27 SDK (Xcode 27+) from April 2027 (ITMS-90725).
+          XCODE_MAJOR="$(xcodebuild -version | head -1 | awk '{print $2}' | cut -d. -f1)"
+          if [ "$XCODE_MAJOR" -lt 27 ]; then echo "::error::Xcode $XCODE_MAJOR is too old: Xcode 27 or later is required"; exit 1; fi
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1

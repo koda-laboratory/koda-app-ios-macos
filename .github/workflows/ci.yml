@@ -12,7 +12,7 @@ concurrency:
 jobs:
   build-and-test:
     name: ${{ matrix.name }}
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -34,6 +34,9 @@ jobs:
           echo "Using $XCODE"
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
+          # App Store Connect requires the iOS 27 SDK (Xcode 27+) from April 2027 (ITMS-90725).
+          XCODE_MAJOR="$(xcodebuild -version | head -1 | awk '{print $2}' | cut -d. -f1)"
+          if [ "$XCODE_MAJOR" -lt 27 ]; then echo "::error::Xcode $XCODE_MAJOR is too old: Xcode 27 or later is required"; exit 1; fi
 
       - name: Cache Swift packages
         uses: actions/cache@v4
@@ -66,7 +69,7 @@ jobs:
 
   format:
     name: swift-format
-    runs-on: macos-26
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
@@ -76,5 +79,8 @@ jobs:
           echo "Using $XCODE"
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
+          # App Store Connect requires the iOS 27 SDK (Xcode 27+) from April 2027 (ITMS-90725).
+          XCODE_MAJOR="$(xcodebuild -version | head -1 | awk '{print $2}' | cut -d. -f1)"
+          if [ "$XCODE_MAJOR" -lt 27 ]; then echo "::error::Xcode $XCODE_MAJOR is too old: Xcode 27 or later is required"; exit 1; fi
       - name: Lint formatting
         run: xcrun swift-format lint --strict --recursive --configuration .swift-format Koda KodaWidgets KodaTests
