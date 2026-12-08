@@ -124,6 +124,7 @@ private struct SidebarAccountFooter: View {
     private var statusKey: LocalizedStringKey {
         if !status.isOnline { return "sync.offline.short" }
         if status.isSyncing { return "sync.syncing" }
+        if status.lastSyncFailed { return "sync.failed" }
         return status.pendingChanges > 0 ? "sync.pending \(status.pendingChanges)" : "sync.synced"
     }
 }

@@ -7283,6 +7283,23 @@
         }
       }
     },
+    "sync.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync failed"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Error al sincronizar"
+          }
+        }
+      }
+    },
     "sync.offline": {
       "extractionState": "manual",
       "localizations": {

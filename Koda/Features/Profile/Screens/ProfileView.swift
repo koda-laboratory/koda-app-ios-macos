@@ -192,6 +192,7 @@ struct ProfileView: View {
             return status.pendingChanges == 0 ? "sync.offline" : "sync.offline.pending \(status.pendingChanges)"
         }
         if status.isSyncing { return "sync.syncing" }
+        if status.lastSyncFailed { return "sync.failed" }
         return status.pendingChanges > 0 ? "sync.pending \(status.pendingChanges)" : "sync.synced"
     }
 }

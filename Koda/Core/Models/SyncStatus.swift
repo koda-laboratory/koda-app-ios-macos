@@ -9,6 +9,13 @@ struct SyncStatus: Sendable, Equatable {
     var lastErrorType: KodaErrorType?
 
     static let initial = SyncStatus(isOnline: true, pendingChanges: 0, isSyncing: false)
+
+    /// `true` when the last sync failed for a reason the offline state or a cancellation does not explain, so the
+    /// UI must not claim the data is synced.
+    var lastSyncFailed: Bool {
+        guard let lastErrorType else { return false }
+        return lastErrorType != .apiRequestCancelled && lastErrorType != .noInternet
+    }
 }
 
 /// Why a sync was requested.
